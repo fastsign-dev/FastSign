@@ -17,16 +17,19 @@ struct SpacePlan: Equatable, Sendable {
     var keepsIPA: Bool
     /// The signed folder is served as a zip built on the fly, so there is no zip on disk.
     var virtualZip: Bool = VirtualZip.enabled
+    /// Faster signing never unpacks anything: the IPA stays, and iOS's copy goes next to it.
+    var streamed = false
 
     static let fixedHeadroom: Int64 = 50 << 20
     static let block: Int64 = 4096
 
     var installd: Int64 { unpacked }
     /// 1% and 50 MB extra, and room for zsign's temporary copy. That covers ElleKit too.
-    var headroom: Int64 { largestMachO + unpacked / 100 + Self.fixedHeadroom }
+    var headroom: Int64 { (streamed ? 0 : largestMachO) + unpacked / 100 + Self.fixedHeadroom }
 
     /// Bytes on disk at each stage, before headroom.
     var stages: [(name: String, bytes: Int64)] {
+        if streamed { return [("install", ipa + installd)] }
         let kept = keepsIPA ? ipa : 0
         if virtualZip {
             return [("unzip", ipa + unpacked), ("sign", kept + unpacked), ("install", kept + unpacked + installd)]
@@ -86,11 +89,12 @@ struct SpacePlan: Equatable, Sendable {
     }
 
     /// For when we only know one size. The most I've seen is 3.13 times the IPA, so go with 3.2.
-    static func estimate(ipaBytes: Int64?, unpackedBytes: Int64?, keepsIPA: Bool) -> SpacePlan? {
+    /// `streamed` if faster signing gets the first try. Should it pass, the classic way measures again for itself.
+    static func estimate(ipaBytes: Int64?, unpackedBytes: Int64?, keepsIPA: Bool, streamed: Bool = false) -> SpacePlan? {
         guard let ipa = ipaBytes ?? unpackedBytes, let unpacked = unpackedBytes ?? ipaBytes.map({ $0 * 32 / 10 }),
               ipa > 0, unpacked > 0 else { return nil }
         return SpacePlan(ipa: ipa, unpacked: unpacked, zipped: unpacked + unpacked / 100, largestMachO: unpacked / 4,
-                         keepsIPA: keepsIPA)
+                         keepsIPA: keepsIPA, streamed: streamed)
     }
 
     static func roundUp(_ n: Int64) -> Int64 { (n + block - 1) / block * block }

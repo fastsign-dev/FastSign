@@ -158,4 +158,22 @@ func runDownloadCheckTests(_ t: TestRun) {
     let bare = V(savedAt: then)
     t.check(DownloadCheck.reuse(saved: bare, now: V(), at: then.addingTimeInterval(600)) && !DownloadCheck.reuse(saved: bare, now: V(), at: then.addingTimeInterval(4000)),
             "reuse: no validators: reused within the hour only")
+
+    func head(_ status: Int) -> URLResponse? {
+        HTTPURLResponse(url: URL(string: "https://x.example/a.ipa")!, statusCode: status, httpVersion: nil, headerFields: ["ETag": "\"abc\""])
+    }
+    t.check(DownloadCheck.answer(nil) == nil && DownloadCheck.answer(head(200))?.etag == "\"abc\"", "reuse: no answer is nil, a good one is read")
+    for status in [403, 405, 500] {
+        let refused = DownloadCheck.answer(head(status))
+        t.check(DownloadCheck.reuse(saved: saved, now: refused, at: then.addingTimeInterval(600))
+                && !DownloadCheck.reuse(saved: saved, now: refused, at: then.addingTimeInterval(4000)), "reuse: HEAD refused with \(status): within the hour only")
+    }
+
+    var memory = HandoverMemory(system: "26.1")
+    memory.failed(on: "26.1")
+    t.check(!memory.skipsBackground(on: "26.1"), "handover: one failure isn't enough")
+    memory.failed(on: "26.1")
+    t.check(memory.skipsBackground(on: "26.1") && !memory.skipsBackground(on: "26.2"), "handover: two in a row, until an update")
+    memory.failed(on: "26.2")
+    t.check(memory == HandoverMemory(system: "26.2", failures: 1), "handover: an update starts the count again")
 }

@@ -356,6 +356,9 @@ func runTests(work: URL) throws -> Int32 {
         t.check(p.peak == (5000 + 175) * mb && p.needBeforePackaging == (2500 + 175) * mb, "space: virtual zip download", "\(p.peak / mb)")
         let e = SpacePlan.estimate(ipaBytes: 100 * mb, unpackedBytes: nil, keepsIPA: false)
         t.check(e?.unpacked == 320 * mb, "space: estimate from the IPA size assumes 3.2x unpacked")
+        let s = SpacePlan.estimate(ipaBytes: 100 * mb, unpackedBytes: nil, keepsIPA: false, streamed: true)
+        t.check(s?.peak == (100 + 320 + 50) * mb + 320 * mb / 100, "space: faster signing needs the IPA and iOS's copy, nothing unpacked", "\((s?.peak ?? 0) / mb)")
+        t.check(s?.needFree(onDisk: 100 * mb) == (320 + 50) * mb + 320 * mb / 100, "space: faster signing, IPA already there")
         t.check(SpacePlan.roundUp(0) == 0 && SpacePlan.roundUp(1) == 4096 && SpacePlan.roundUp(4097) == 8192,
                 "space: unpacked files count whole 4 KB blocks")
         t.check(VirtualZip.enabled == false, "virtual zip: virtual zip is off by default")

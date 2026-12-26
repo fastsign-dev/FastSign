@@ -1059,7 +1059,7 @@ final class InstallRun {
     private func checkDownloadSpace(total: Int64) {
         guard !downloadSpaceChecked, phase == .preparing else { return }
         downloadSpaceChecked = true
-        guard let plan = SpacePlan.estimate(ipaBytes: total, unpackedBytes: nil, keepsIPA: false),
+        guard let plan = SpacePlan.estimate(ipaBytes: total, unpackedBytes: nil, keepsIPA: false, streamed: BurrowSigner.goesFirst),
               let free = LiveEngine.freeSpace() else { return }
         let need = plan.needFree(onDisk: 0)
         note("Space before download: need about \(SpacePlan.format(need)), \(SpacePlan.format(free)) free")

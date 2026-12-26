@@ -16,6 +16,8 @@ enum BurrowSigner {
     /// Settings, Faster signing. Off until someone turns it on.
     static let defaultsKey = "dev.fastsign.fasterSigning"
     static var enabled: Bool { UserDefaults.standard.bool(forKey: defaultsKey) }
+    /// On, and not given up on since FastSign started.
+    static var goesFirst: Bool { enabled && !BurrowDesk.shared.distrusted }
 
     /// How long to keep using a signature. iOS doesn't care about the time in it, but someone might look.
     static let reuse: TimeInterval = 600

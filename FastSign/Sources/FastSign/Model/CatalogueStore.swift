@@ -108,7 +108,7 @@ final class CatalogueStore {
     @ObservationIgnored private var snapshotRead: Task<DiscoverSnapshot?, Never>? = Task { await DiscoverSnapshot.restore() }
 
     init() {
-        sources = Disk.load([SourceRecord].self, "sources.json") ?? []
+        sources = Disk.loadList(SourceRecord.self, "sources.json") ?? []
         sourcesRead = sources.isEmpty
     }
 

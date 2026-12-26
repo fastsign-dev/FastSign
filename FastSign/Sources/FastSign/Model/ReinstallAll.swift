@@ -194,7 +194,7 @@ extension AppModel {
         guard let run = reinstallRun else { return }
         run.paused = nil
         run.stopAfterCurrent = false
-        for i in run.items.indices where run.items[i].state == .failed { run.items[i].state = .waiting }
+        run.requeueFailed()
         run.task?.cancel()
         run.task = Task { [weak self] in await self?.drive(run) }
     }
@@ -287,6 +287,12 @@ final class ReinstallRun {
     init(target: Certificate, apps: [InstalledApp]) {
         self.target = target
         items = apps.map { Item(app: $0) }
+    }
+
+    /// Failed apps get another go, but after the ones still waiting. Otherwise one that never works blocks the rest.
+    func requeueFailed() {
+        let failed = items.filter { $0.state == .failed }.map { Item(app: $0.app) }
+        items = items.filter { $0.state != .failed } + failed
     }
 
     var total: Int { items.count }

@@ -2,31 +2,61 @@ import AVFoundation
 import UIKit
 
 /// Keeps FastSign running in the background until the install's done, by playing silence. There's also a background
-/// task that gets renewed every 20 s.
+/// task that gets renewed every 20 s. A phone call stops the silence, so start it again afterwards.
 @MainActor
 final class KeepAlive {
     private var player: AVAudioPlayer?
     private var task: UIBackgroundTaskIdentifier = .invalid
     private var renew: Timer?
+    private var observers: [any NSObjectProtocol] = []
     private(set) var active = false
 
     func start() {
         guard !active else { return }
         active = true
+        play()
+        observe()
+        beginTask()
+        renew = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.active else { return }
+                self.beginTask()
+                // iOS doesn't always say when an interruption is over.
+                if self.player?.isPlaying != true { self.play() }
+            }
+        }
+    }
+
+    private func play() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? session.setActive(true)
-        if let silence = try? AVAudioPlayer(data: Self.silentWAV()) {
-            silence.numberOfLoops = -1
-            silence.volume = 0
-            silence.prepareToPlay()
-            silence.play()
-            player = silence
-        }
+        guard let silence = try? AVAudioPlayer(data: Self.silentWAV()) else { return }
+        silence.numberOfLoops = -1
+        silence.volume = 0
+        silence.prepareToPlay()
+        silence.play()
+        player = silence
+    }
+
+    private func observe() {
+        let center = NotificationCenter.default
+        observers = [
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+                let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                guard type == AVAudioSession.InterruptionType.ended.rawValue else { return }
+                Task { @MainActor in self?.resume() }
+            },
+            center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.resume() }
+            },
+        ]
+    }
+
+    private func resume() {
+        guard active else { return }
+        play()
         beginTask()
-        renew = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.beginTask() }
-        }
     }
 
     func stop() {
@@ -34,6 +64,8 @@ final class KeepAlive {
         active = false
         renew?.invalidate()
         renew = nil
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
         player?.stop()
         player = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])

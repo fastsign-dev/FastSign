@@ -407,8 +407,9 @@ final class LiveEngine: SigningEngine {
         // Is there enough space? `sizeBytes` is the IPA's size from the store. For an imported file we know the real
         // size. SignPipeline checks again later, with exact numbers.
         let local = inspection != nil && sizeBytes == inspection?.sizeBytes
-        let plan = local ? SpacePlan.estimate(ipaBytes: nil, unpackedBytes: inspection?.sizeBytes, keepsIPA: true)
-            : SpacePlan.estimate(ipaBytes: sizeBytes, unpackedBytes: inspection?.sizeBytes, keepsIPA: false)
+        let streamed = BurrowSigner.goesFirst
+        let plan = local ? SpacePlan.estimate(ipaBytes: nil, unpackedBytes: inspection?.sizeBytes, keepsIPA: true, streamed: streamed)
+            : SpacePlan.estimate(ipaBytes: sizeBytes, unpackedBytes: inspection?.sizeBytes, keepsIPA: false, streamed: streamed)
         if let plan, let free = Self.freeSpace() {
             let onDisk = local ? plan.ipa : 0
             if free < plan.needFree(onDisk: onDisk) {

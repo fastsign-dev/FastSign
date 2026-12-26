@@ -3,8 +3,8 @@ import Foundation
 import UIKit
 
 /// Downloads one file, even while FastSign is in the background. Picks up where it left off up to twice. On some phones
-/// iOS downloads the file and then can't give it to us, every single time. In that case we download it ourselves from
-/// then on.
+/// iOS downloads the file and then can't give it to us, every single time. In that case we download it ourselves
+/// (HandoverMemory).
 final class Downloader: @unchecked Sendable {
     enum DownloadError: Error { case http(Int), cancelled }
 
@@ -38,15 +38,19 @@ final class Downloader: @unchecked Sendable {
             do {
                 let adopting = orphan
                 orphan = nil
-                return try await withTaskCancellationHandler {
+                let file = try await withTaskCancellationHandler {
                     try await once(url, adopting: adopting)
                 } onCancel: { self.cancel() }
+                Self.handover = nil
+                return file
             } catch {
                 // iOS has the whole file but can't write it to our folder, and there's nothing to resume. We can write
                 // there ourselves.
                 if (error as? URLError)?.code == .cannotCreateFile, !Task.isCancelled, !lock.withLock({ cancelled }) {
-                    FSLog.engine.notice("Download: iOS couldn't hand the file over; downloading inside FastSign from now on")
-                    Self.inProcess = true
+                    FSLog.engine.notice("Download: iOS couldn't hand the file over; downloading it inside FastSign")
+                    var memory = Self.handover ?? HandoverMemory(system: Self.system)
+                    memory.failed(on: Self.system)
+                    Self.handover = memory
                     await Self.untilUnlocked()
                     return try await direct(url)
                 }
@@ -59,14 +63,31 @@ final class Downloader: @unchecked Sendable {
     }
 
     /// Downloads on this install skip the background session (see `run`).
-    static var inProcess: Bool {
-        get { UserDefaults.standard.bool(forKey: "downloads.inProcess") }
-        set { UserDefaults.standard.set(newValue, forKey: "downloads.inProcess") }
+    static var inProcess: Bool { handover?.skipsBackground(on: system) == true }
+
+    private static let system = "\(ProcessInfo.processInfo.operatingSystemVersionString), \(SelfUpdateLive.runningVersion)"
+
+    private static var handover: HandoverMemory? {
+        get { UserDefaults.standard.data(forKey: "downloads.handover").flatMap { try? JSONDecoder().decode(HandoverMemory.self, from: $0) } }
+        set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: "downloads.handover") }
     }
 
-    /// Downloads inside FastSign itself. In the background it only runs as long as we do.
+    /// Downloads inside FastSign itself. In the background it only runs as long as we do. Picks up where it left off up
+    /// to twice, like the other one.
     private func direct(_ url: URL) async throws -> URL {
-        try await DirectDownload(destination: destination, progress: progress).run(url)
+        var attempt = 0
+        var resume: Data?
+        while true {
+            do {
+                return try await DirectDownload(destination: destination, progress: progress).run(url, resuming: resume)
+            } catch {
+                attempt += 1
+                resume = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+                if Task.isCancelled || lock.withLock({ cancelled }) || resume == nil || attempt > 2 { throw error }
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { throw error }
+            }
+        }
     }
 
     @MainActor private static func untilUnlocked() async {
@@ -137,10 +158,10 @@ private final class DirectDownload: NSObject, URLSessionDownloadDelegate, @unche
         self.progress = progress
     }
 
-    func run(_ url: URL) async throws -> URL {
+    func run(_ url: URL, resuming data: Data?) async throws -> URL {
         let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
-        let task = session.downloadTask(with: url)
+        let task = data.map { session.downloadTask(withResumeData: $0) } ?? session.downloadTask(with: url)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 lock.withLock { self.continuation = continuation }
@@ -252,10 +273,7 @@ final class BackgroundDownloads: NSObject, URLSessionDownloadDelegate, @unchecke
         if saved.comparable {
             var req = URLRequest(url: url, timeoutInterval: 10)
             req.httpMethod = "HEAD"
-            if let (_, response) = try? await URLSession.shared.data(for: req), let http = response as? HTTPURLResponse,
-               (200...299).contains(http.statusCode) {
-                current = DownloadCheck.Validators(http)
-            }
+            current = DownloadCheck.answer((try? await URLSession.shared.data(for: req))?.1)
         } else {
             current = DownloadCheck.Validators()   // nothing to ask: age decides
         }

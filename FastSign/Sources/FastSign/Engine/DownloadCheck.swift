@@ -52,6 +52,13 @@ extension DownloadCheck {
         var comparable: Bool { etag != nil || lastModified != nil }
     }
 
+    /// What the server says about the file now. nil only if it never answered. If it answers but won't tell us, like
+    /// 403 or 405 to a HEAD, that's an empty answer, so age decides.
+    static func answer(_ response: URLResponse?) -> Validators? {
+        guard let http = response as? HTTPURLResponse else { return nil }
+        return (200...299).contains(http.statusCode) ? Validators(http) : Validators()
+    }
+
     static let unvalidatedReuse: TimeInterval = 3600
 
     /// `now` nil means the server couldn't be asked.
@@ -67,5 +74,22 @@ extension DownloadCheck {
     /// W/"x" and "x" name the same file for this purpose.
     private static func weakETag(_ tag: String) -> String {
         tag.hasPrefix("W/") ? String(tag.dropFirst(2)) : tag
+    }
+}
+
+/// Remembers that iOS finished a download and then couldn't give it to us. Once can be bad luck, so the next one goes
+/// through iOS again. Twice in a row and we download ourselves, until iOS or FastSign gets updated.
+struct HandoverMemory: Codable, Equatable, Sendable {
+    /// iOS and FastSign version it happened on.
+    var system: String
+    var failures = 0
+
+    static let limit = 2
+
+    func skipsBackground(on system: String) -> Bool { self.system == system && failures >= Self.limit }
+
+    mutating func failed(on system: String) {
+        if self.system != system { self = HandoverMemory(system: system) }
+        failures += 1
     }
 }
