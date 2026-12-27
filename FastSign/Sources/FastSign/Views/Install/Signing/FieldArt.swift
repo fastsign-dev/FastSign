@@ -84,11 +84,11 @@ final class FieldArt: @unchecked Sendable {
             c.restoreGState()
         }
 
-        /// The icon on its own, flat.
+        /// The icon on its own, flat. A bit bigger than `side`, because the plane stretches it.
         func face(_ source: Source) -> CGImage? {
-            let pixels = Int((side * scale).rounded())
+            let pixels = Int((side * scale * 1.2).rounded()), fine = CGFloat(pixels) / side
             guard let c = FieldArt.context(pixels, pixels) else { return nil }
-            c.scaleBy(x: scale, y: scale)
+            c.scaleBy(x: fine, y: fine)
             c.translateBy(x: side / 2, y: side / 2)
             c.addPath(shape)
             c.clip()

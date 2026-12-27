@@ -78,9 +78,21 @@ final class IconStore {
     /// The icon as large as it comes, up to 1024 pixels, for the signing screen. Not kept.
     func large(url: URL?, data: Data?) async -> UIImage? {
         if let data { return await Task.detached(priority: .userInitiated) { IconStore.decode(data, maxSide: 1024) }.value }
-        guard let url else { return nil }
-        guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 200 < 400 else { return nil }
-        return await Task.detached(priority: .userInitiated) { IconStore.decode(data, maxSide: 1024) }.value
+        for url in [url.flatMap(Self.full), url].compactMap({ $0 }) {
+            guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode ?? 200 < 400,
+                  let image = await Task.detached(priority: .userInitiated, operation: { IconStore.decode(data, maxSide: 1024) }).value
+            else { continue }
+            return image
+        }
+        return nil
+    }
+
+    /// Sources link to Apple's icons at 512 pixels or less, but Apple makes them in any size you put in the link.
+    nonisolated static func full(_ url: URL) -> URL? {
+        guard url.host()?.lowercased().hasSuffix("mzstatic.com") == true,
+              let size = url.lastPathComponent.wholeMatch(of: /(\d+)x(\d+)(bb.*)/), size.1 == size.2,
+              let side = Int(size.1), side < 1024 else { return nil }
+        return url.deletingLastPathComponent().appending(path: "1024x1024" + size.3)
     }
 
     /// Decode and downscale off the main thread (icons can be 2000px PNGs from random hosts).
