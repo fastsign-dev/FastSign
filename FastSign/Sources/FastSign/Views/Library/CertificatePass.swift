@@ -170,10 +170,11 @@ struct CertificatePass: View {
             let days = printing?.days ?? Fmt.days(until: certificate.expires)
             HStack(alignment: .lastTextBaseline, spacing: 8) {
                 Text("\(days)")
-                    .font(.custom(Mono.regular, size: figure))
+                    .font(.custom(Mono.regular, fixedSize: figure))    // `figure` grows with the text already
                     .foregroundStyle(status == .fine ? AnyShapeStyle(.white) : AnyShapeStyle(status.accent))
                     .contentTransition(.numericText(value: Double(days)))
-                    .fixedSize()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                 Text(days == 1 ? "day left" : "days left")
                     .font(.body)
                     .foregroundStyle(.secondary)
@@ -192,6 +193,7 @@ struct CertificatePass: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .minimumScaleFactor(0.7)
     }
 
     private func accessibilityText(_ status: PassStatus) -> String {
