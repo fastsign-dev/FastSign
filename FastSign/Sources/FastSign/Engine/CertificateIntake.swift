@@ -31,9 +31,10 @@ enum CertificateIntake {
     static let maxIdentities = 8
     static let maxProfiles = 8
     static let maxPasswords = 40
+    static let maxNotePasswords = 24
     static let soonDays = 7
 
-    /// Tried after typed and found passwords.
+    /// Tried on every .p12, after typed and found passwords. These always get their turn, however many we found.
     static let commonPasswords: [String] = {
         var list = ["", "1", "2", "123", "1234", "12345", "123456", "12345678", "111111", "0000", "password"]
         #if OFFICIAL_BUILD
@@ -108,7 +109,7 @@ enum CertificateIntake {
             inputs.bareCertificates.append(file)
             return
         }
-        if data.count <= maxTextBytes, let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) {
+        if data.count <= maxTextBytes, let text = noteText(data) {
             if text.contains("-----BEGIN ") && (text.contains("PRIVATE KEY-----") || text.contains("CERTIFICATE-----")) {
                 if inputs.identities.count < maxIdentities { inputs.identities.append(file) }
                 return
@@ -162,10 +163,12 @@ enum CertificateIntake {
 
     // MARK: - Passwords
 
-    /// Finds passwords in notes. Takes what's after a ":" or "=", the last word, and the whole line if it has no
-    /// spaces.
+    /// Finds passwords in notes, likeliest first: what's after a ":" or "=", the whole line if it has no spaces, the
+    /// last word. Then, because passwords can have spaces too, what follows the first word ("dev - my pass") and the
+    /// whole line. At most `maxNotePasswords`, because every try takes time.
     static func passwordsFromNotes(_ notes: [String]) -> [String] {
         var found: [String] = []
+        var spaced: [String] = []
         for note in notes {
             let lines = note.split(whereSeparator: \.isNewline)
                 .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(12)
@@ -178,15 +181,40 @@ enum CertificateIntake {
                 }
                 if !line.contains(where: \.isWhitespace) { found.append(line) }
                 if let last = line.split(whereSeparator: \.isWhitespace).last { found.append(String(last)) }
+                if line.contains(where: \.isWhitespace) {
+                    let rest = line.drop { !$0.isWhitespace }.drop { $0.isWhitespace || "-\u{2013}|>".contains($0) }
+                    spaced += [String(rest), line]
+                }
             }
         }
         var candidates: [String] = []
-        for candidate in found {
-            candidates.append(candidate)
+        var seen = Set<String>()
+        for candidate in found + spaced {
             let stripped = candidate.trimmingCharacters(in: CharacterSet(charactersIn: "\"'`“”‘’<>[]()"))
-            if stripped != candidate { candidates.append(stripped) }
+            for value in [candidate, stripped] where !value.isEmpty && value.count <= 64 && seen.insert(value).inserted {
+                candidates.append(value)
+            }
         }
-        return candidates.filter { !$0.isEmpty && $0.count <= 64 }
+        return Array(candidates.prefix(maxNotePasswords))
+    }
+
+    /// Note text however it was saved: UTF-8 with or without a BOM, UTF-16 (what Notepad calls "Unicode"), or
+    /// Latin-1.
+    static func noteText(_ data: Data) -> String? {
+        let head = [UInt8](data.prefix(3))
+        if head.starts(with: [0xEF, 0xBB, 0xBF]) { return String(data: Data(data.dropFirst(3)), encoding: .utf8) }
+        if head.starts(with: [0xFF, 0xFE]) { return String(data: Data(data.dropFirst(2)), encoding: .utf16LittleEndian) }
+        if head.starts(with: [0xFE, 0xFF]) { return String(data: Data(data.dropFirst(2)), encoding: .utf16BigEndian) }
+        // UTF-16 without a BOM: plain text where every other byte is zero.
+        let bytes = [UInt8](data)
+        if bytes.count >= 4, bytes.count % 2 == 0 {
+            let pairs = bytes.count / 2
+            let oddZeros = stride(from: 1, to: bytes.count, by: 2).filter { bytes[$0] == 0 }.count
+            let evenZeros = stride(from: 0, to: bytes.count, by: 2).filter { bytes[$0] == 0 }.count
+            if oddZeros == pairs, evenZeros == 0 { return String(data: data, encoding: .utf16LittleEndian) }
+            if evenZeros == pairs, oddZeros == 0 { return String(data: data, encoding: .utf16BigEndian) }
+        }
+        return String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1)
     }
 
     /// "Password 1234/", "pass-abc.txt", "mk 1", "密码：1": passwords in names.
@@ -245,9 +273,11 @@ enum CertificateIntake {
         var typed: String?
     }
 
-    /// Tries every password on every .p12, then looks for the profiles that go with them. `trustRootPEM` is only for
+    /// Tries every password on every .p12, then looks for the profiles that go with them. `known` are passwords that
+    /// already opened something, typed earlier for another .p12 or shipped with the app. `trustRootPEM` is only for
     /// tests.
-    static func analyse(_ inputs: Inputs, typed: String?, exportPassword: String, trustRootPEM: String? = nil) -> Analysis {
+    static func analyse(_ inputs: Inputs, typed: String?, known: [String] = [], exportPassword: String,
+                        trustRootPEM: String? = nil) -> Analysis {
         var analysis = Analysis(inputs: inputs)
         analysis.typed = typed
 
@@ -255,10 +285,11 @@ enum CertificateIntake {
         var ladder: [(String, CertificateImportFound.PasswordSource)] = []
         var seen = Set<String>()
         func push(_ password: String, _ source: CertificateImportFound.PasswordSource) {
-            guard ladder.count < maxPasswords, seen.insert(password).inserted else { return }
+            guard ladder.count < maxPasswords || source == .common, seen.insert(password).inserted else { return }
             ladder.append((password, source))
         }
         if let typed { push(typed, .typed) }
+        known.forEach { push($0, .typed) }
         inputs.linkPasswords.forEach { push($0, .link) }
         passwordsFromNotes(inputs.notes).forEach { push($0, .file) }
         inputs.nameHints.forEach { push($0, .file) }

@@ -153,6 +153,9 @@ final class CertImportFlow {
     /// The engine asked for a password at least once, so it's sent from now on.
     private(set) var passwordAsked = false
     var password = ""
+    /// Typed passwords that opened a .p12 while another stayed locked. Sent every time, so unlocking the next one
+    /// doesn't lock the last one again.
+    private(set) var unlockedWith: [String] = []
     /// The typed password was refused and hasn't been edited since (red rim, dots kept).
     var passwordRefused = false
     /// Unlocking in place: the password screen stays while the engine checks.
@@ -304,6 +307,7 @@ final class CertImportFlow {
         links = []
         chosen = nil
         password = ""
+        unlockedWith = []
         passwordAsked = false
         passwordRefused = false
         selected = nil
@@ -322,7 +326,7 @@ final class CertImportFlow {
         if inPlace { unlocking = true } else { withAnimation(Theme.smooth) { phase = .checking } }
         let request = CertificateImportRequest(files: files.map(\.url), links: links,
                                                password: passwordAsked ? password : nil, choice: choice,
-                                               skipLocked: skipLocked)
+                                               skipLocked: skipLocked, passwords: unlockedWith)
         let task = Task { await importer(request) }
         importTask = task
         let result = await task.value
@@ -340,14 +344,20 @@ final class CertImportFlow {
             selected = Self.preferred(candidates)
             withAnimation(Theme.smooth) { phase = .choosing(candidates, found) }
         case .problem(let problem):
+            let sent = passwordAsked ? password : ""
             if problem.kind == .needsPassword || problem.kind == .wrongPassword { passwordAsked = true }
             passwordRefused = problem.kind == .wrongPassword
-            if problem.kind == .needsPassword { password = "" }
+            if problem.kind == .needsPassword {
+                // Asked again after a typed password: that one worked, another .p12 is still locked.
+                if !sent.isEmpty, !unlockedWith.contains(sent) { unlockedWith.append(sent) }
+                password = ""
+            }
             if !problem.keepsFiles && problem.kind != .couldNotSave && problem.kind != .linkUnreachable {
                 // Start again from the next pick, but keep showing which file it was until then.
                 files = []
                 links = []
                 passwordAsked = false
+                unlockedWith = []
                 choice = nil
                 skipLocked = false
             }

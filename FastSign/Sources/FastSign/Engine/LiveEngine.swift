@@ -64,7 +64,7 @@ final class LiveEngine: SigningEngine {
         if let file = picked.tooLarge { return problem(.tooLarge, file: file) }
         if let file = picked.unreadable { return problem(.unreadableFile, file: file) }
         var files = picked.files
-        var linkPasswords = request.passwords
+        var linkPasswords: [String] = []
 
         // 2. Links. The files have to be in the link itself, so a link can never make us download something. Same
         //    limits as for files.
@@ -82,7 +82,7 @@ final class LiveEngine: SigningEngine {
         let (allFiles, passwords) = (files, linkPasswords)
         let analysis = await Task.detached(priority: .userInitiated) {
             CertificateIntake.analyse(CertificateIntake.gather(allFiles, linkPasswords: passwords),
-                                      typed: request.password, exportPassword: storePassword)
+                                      typed: request.password, known: request.passwords, exportPassword: storePassword)
         }.value
 
         // 4. Ask Apple about all of them before picking one, because a revoked one should never win.
@@ -126,23 +126,26 @@ final class LiveEngine: SigningEngine {
             keep(final)
             if activeID == nil || !certificates.contains(where: { $0.id == activeID }) { setActive(final) }
 
-            let alsoAdded = await addExtras(CertificateIntake.extras(analysis, context, besides: pair), context, storePassword: storePassword)
+            let extras = CertificateIntake.extras(analysis, context, besides: pair)
+            let (alsoAdded, unsaved) = await addExtras(extras, context, storePassword: storePassword)
             certificates.sort { $0.expires > $1.expires }
-            if !alsoAdded.isEmpty {
-                notes.removeAll { $0.kind == .otherPairs }
-                notes.insert(CertificateIntake.alsoAddedNote(alsoAdded.count), at: 0)
-            }
+            let inLibrary = Set(([pair] + extras).filter { !unsaved.contains($0.id) }.map(\.identity.info.sha256))
+            notes = CertificateIntake.importNotes(notes, alsoAdded: alsoAdded.count,
+                                                  leftOut: CertificateIntake.leftOut(analysis, context, saved: inLibrary))
             return .ready(final, CertificateImportReport(outcome: outcome, notes: notes, alternatives: alternatives,
                                                          found: found, alsoAdded: alsoAdded))
         }
     }
 
-    /// The others from the same zip. They get saved but not used. If one doesn't save, never mind, this is about the
-    /// one that got picked.
-    private func addExtras(_ pairs: [CertificateIntake.Pair], _ context: CertificateIntake.Context, storePassword: String) async -> [Certificate] {
+    /// The others from the same zip. They get saved but not used. One that doesn't save doesn't fail the import, this
+    /// is about the one that got picked, but it comes back in `unsaved` (pair IDs) so the notes can name it.
+    private func addExtras(_ pairs: [CertificateIntake.Pair], _ context: CertificateIntake.Context,
+                           storePassword: String) async -> (added: [Certificate], unsaved: Set<String>) {
         let store = self.store
         var added: [Certificate] = []
-        for pair in pairs where !Task.isCancelled {
+        var unsaved = Set<String>()
+        for pair in pairs {
+            guard !Task.isCancelled else { unsaved.insert(pair.id); continue }
             let cert = CertificateIntake.certificate(pair, ctx: context)
             let known = certificates
             let saved = try? await Task.detached(priority: .userInitiated) {
@@ -152,10 +155,11 @@ final class LiveEngine: SigningEngine {
             case .added(let stored), .profileUpdated(let stored):
                 keep(stored)
                 added.append(stored)
-            case .alreadyAdded, nil: continue
+            case .alreadyAdded: continue
+            case nil: unsaved.insert(pair.id)
             }
         }
-        return added
+        return (added, unsaved)
     }
 
     /// Adds it to the list, or replaces the old one, and asks Apple about it if we haven't yet.

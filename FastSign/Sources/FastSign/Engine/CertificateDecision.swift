@@ -155,7 +155,8 @@ extension CertificateIntake {
             return problem(.notACertificate, file: analysis.inputs.seen.first)
         }
 
-        /// The locked .p12 might be the better one: there's a profile with no certificate yet, or nothing else works.
+        /// A locked .p12 is worth asking about when a profile in the files has no certificate yet: nothing else works,
+        /// or it could be a better one, or one more to add, since every usable certificate in the files gets added.
         /// nil if we don't have to ask.
         private mutating func askAboutLocked(best: Evaluated?) -> Decision? {
             guard !analysis.locked.isEmpty else { return nil }
@@ -164,8 +165,11 @@ extension CertificateIntake {
                 !paired.contains($0.uuid) && $0.isForIOS && ($0.provisionsAllDevices || !$0.devices.isEmpty)
             }
             guard let best else { return unmatched.isEmpty ? nil : askPassword(canSkip: false) }
-            guard !best.rank.forDistribution, unmatched.contains(where: { !$0.getTaskAllow || $0.provisionsAllDevices }) else { return nil }
-            return askPassword(canSkip: true, fallback: candidate(best, recommended: true))
+            // A profile that can't work here anyway isn't worth a password.
+            let usable = unmatched.filter { $0.expiration > ctx.now && ctx.device.includes($0) != false }
+            guard !usable.isEmpty else { return nil }
+            let better = !best.rank.forDistribution && usable.contains { !$0.getTaskAllow || $0.provisionsAllDevices }
+            return askPassword(canSkip: true, fallback: candidate(best, recommended: true), oneMore: !better)
         }
 
         /// The usable certificates, once each, when another is as right for this device as the best.
@@ -186,10 +190,13 @@ extension CertificateIntake {
             return .problem(result)
         }
 
-        private mutating func askPassword(canSkip: Bool, fallback: CertificateCandidate? = nil) -> Decision {
+        private mutating func askPassword(canSkip: Bool, fallback: CertificateCandidate? = nil, oneMore: Bool = false) -> Decision {
             found.password = nil
             found.p12 = analysis.locked.first?.shortName ?? found.p12
-            return problem(analysis.typed == nil ? .needsPassword : .wrongPassword, file: found.p12, canSkip: canSkip, candidate: fallback)
+            // A typed password that opened another .p12 wasn't wrong. There's just one more to unlock.
+            let refused = analysis.typed.map { typed in !analysis.opened.contains { $0.password == typed } } ?? false
+            return problem(refused ? .wrongPassword : .needsPassword, file: found.p12, canSkip: canSkip,
+                           detail: .init(oneMore: oneMore), candidate: fallback)
         }
 
         private mutating func settle(on chosen: Evaluated) {
@@ -254,6 +261,73 @@ extension CertificateIntake {
     /// What to say about the others we added.
     static func alsoAddedNote(_ count: Int) -> CertificateImportNote {
         .init(kind: .alsoAdded, text: "Also added \(count) more \(count == 1 ? "certificate" : "certificates") from these files.")
+    }
+
+    /// A .p12 from the files that isn't in the Library after the import, and why.
+    struct LeftOut: Sendable, Equatable {
+        var file: String                     // "dev/cert.p12"
+        var reason: CertificateImportProblem.Kind
+    }
+
+    /// Every .p12 in the files that didn't make it, so nobody is left wondering where a certificate went. `saved` is
+    /// the leaf SHA-256 of each certificate now in the Library, the picked one and the extras.
+    static func leftOut(_ analysis: Analysis, _ ctx: Context, saved: Set<String>) -> [LeftOut] {
+        var result: [LeftOut] = []
+        for identity in analysis.opened where !saved.contains(identity.info.sha256) {
+            let best = analysis.pairs.filter { $0.identity.info.sha256 == identity.info.sha256 }
+                .map { evaluate($0, ctx) }.sorted(by: better).first
+            // Usable but not saved means saving it failed.
+            let reason = best.map { $0.blockers.first ?? .couldNotSave } ?? (analysis.profiles.isEmpty ? .needsProfile : .mismatch)
+            result.append(LeftOut(file: identity.file.shortName, reason: reason))
+        }
+        result += analysis.locked.map { LeftOut(file: $0.shortName, reason: .needsPassword) }
+        // Not every text file we tried, only what somebody would call a certificate.
+        result += analysis.unusable.filter { ["p12", "pfx"].contains($0.0.ext) }.map { LeftOut(file: $0.0.shortName, reason: $0.1) }
+        return result
+    }
+
+    /// One line naming what wasn't added and why. nil when everything was.
+    static func leftOutNote(_ items: [LeftOut]) -> CertificateImportNote? {
+        guard let first = items.first else { return nil }
+        let text: String
+        if items.count == 1 {
+            text = "Didn't add \(first.file): \(why(first.reason))."
+        } else {
+            let named = items.prefix(3).map { "\($0.file) (\(why($0.reason)))" }
+            let rest = items.count > 3 ? ["\(items.count - 3) more"] : []
+            let list = named + rest
+            text = "Didn't add \(list.dropLast().joined(separator: ", ")) or \(list[list.count - 1])."
+        }
+        return .init(kind: .leftOut, text: text)
+    }
+
+    /// Why one was left out, short enough to go in a list.
+    static func why(_ reason: CertificateImportProblem.Kind) -> String {
+        switch reason {
+        case .revoked: "Apple revoked it"
+        case .certificateExpired: "it has expired"
+        case .profileExpired: "its profile has expired"
+        case .notYetValid: "it isn't valid yet"
+        case .deviceNotIncluded: "it isn't for this \(Device.name)"
+        case .appStoreProfile: "its profile is for the App Store"
+        case .wrongPlatform: "its profile isn't for iOS"
+        case .profileNotFromApple: "its profile isn't from Apple"
+        case .needsPassword, .wrongPassword: "it's locked"
+        case .needsProfile, .mismatch: "no profile in the files is for it"
+        case .certificateWithoutKey: "it has no private key"
+        case .couldNotSave: "it couldn't be saved"
+        default: "it can't be opened"
+        }
+    }
+
+    /// The notes for a whole import: what else was added, then what wasn't, then the picked one's own notes. The vague
+    /// "Also found" goes once either says more.
+    static func importNotes(_ notes: [CertificateImportNote], alsoAdded: Int, leftOut: [LeftOut]) -> [CertificateImportNote] {
+        var result = notes
+        if alsoAdded > 0 || !leftOut.isEmpty { result.removeAll { $0.kind == .otherPairs } }
+        if let note = leftOutNote(leftOut) { result.insert(note, at: 0) }
+        if alsoAdded > 0 { result.insert(alsoAddedNote(alsoAdded), at: 0) }
+        return result
     }
 
     static func candidate(_ evaluated: Evaluated, recommended: Bool) -> CertificateCandidate {

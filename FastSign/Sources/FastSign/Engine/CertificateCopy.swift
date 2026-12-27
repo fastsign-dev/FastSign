@@ -6,6 +6,8 @@ enum CertificateCopy {
         var renewed = false
         var deviceCount = 0
         var platforms: [String] = []
+        /// A locked .p12 that would be added beside the one that opened, rather than instead of it.
+        var oneMore = false
     }
 
     static func date(_ date: Date?) -> String {
@@ -28,8 +30,9 @@ enum CertificateCopy {
             ("Add the certificate", "Got \(name). Now add the .p12 that goes with it.", "Choose the .p12 file.")
         case .needsPassword:
             ("Enter the password",
-             canSkip ? "\(name) is locked. It may be a better certificate than the one that opened."
-                     : "\(name) is locked and no password in the files opened it.",
+             !canSkip ? "\(name) is locked and no password in the files opened it."
+                 : detail.oneMore ? "\(name) is locked, so FastSign can't add it yet."
+                 : "\(name) is locked. It may be a better certificate than the one that opened.",
              "Type the .p12 password.")
         case .wrongPassword:
             ("Wrong password", "That password doesn't open \(name).", "Check it and try again. Passwords are case-sensitive.")

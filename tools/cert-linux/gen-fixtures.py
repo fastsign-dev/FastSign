@@ -194,6 +194,82 @@ def ocsp_fixtures():
         ocsp.OCSPResponseBuilder.build_unsuccessful(ocsp.OCSPResponseStatus.UNAUTHORIZED).public_bytes(serialization.Encoding.DER))
 
 
+TRIO_DEV = "development_0f1e2d3c-a01"
+TRIO_DIST = "distribution_4b5a6978-b02"
+TRIO_DIST2 = "distribution_8c9dab0e-c03"
+# One password per certificate, with the characters that trip up a note reader: ":", "=", "#" and spaces.
+TRIO_PW = {"dev": "Dv:7 q=2", "dist": "Ds#91=x", "dist2": "k9 z!m"}
+
+
+def trio_fixtures():
+    """One ZIP, three folders (a development certificate and two distribution ones, same team), one password note
+    at the top. The note comes in the layouts people write, and the certificates in the mixes they get sold."""
+    leaf("trioDev", "Apple Development: Trio Test (TEAMID0007)", "wwdr")
+    leaf("trioDist", "iPhone Distribution: Trio Test (TEAMID0007)", "wwdr")
+    leaf("trioDist2", "Apple Distribution: Trio Test (TEAMID0007)", "wwdr")
+    leaf("trioDevOld", "Apple Development: Trio Test (TEAMID0007)", "wwdr",
+         not_before=NOW - timedelta(days=400), not_after=NOW - timedelta(days=5))
+    p12("trio_dev.p12", "trioDev", TRIO_PW["dev"])
+    p12("trio_dist.p12", "trioDist", TRIO_PW["dist"])
+    p12("trio_dist2.p12", "trioDist2", TRIO_PW["dist2"])
+    p12("trio_dev_old.p12", "trioDevOld", TRIO_PW["dev"])
+    p12("trio_dev_other.p12", "trioDev", "not in the note")
+    shared = "Sh4red: pw"
+    p12("trio_dev_shared.p12", "trioDev", shared)
+    p12("trio_dist_shared.p12", "trioDist", shared)
+    p12("trio_dist2_shared.p12", "trioDist2", shared)
+    t = dict(team="TEAMID0007")
+    profile("trio_dev.mobileprovision", ["trioDev"], devices=[THIS, OTHER], get_task_allow=True, **t)
+    profile("trio_dev_away.mobileprovision", ["trioDev"], devices=[OTHER], get_task_allow=True, **t)
+    profile("trio_dev_old.mobileprovision", ["trioDevOld"], devices=[THIS], get_task_allow=True, **t)
+    profile("trio_dist.mobileprovision", ["trioDist"], devices=[THIS, OTHER], app_id="TEAMID0007.*", **t)
+    profile("trio_dist2.mobileprovision", ["trioDist2"], devices=[THIS, OTHER], app_id="TEAMID0007.*", **t)
+    profile("trio_dist_app.mobileprovision", ["trioDist"], devices=[THIS], app_id="TEAMID0007.com.example.trio", **t)
+    profile("trio_dist_copy.mobileprovision", ["trioDist"], devices=[THIS, OTHER], app_id="TEAMID0007.*",
+            name="trio_dist again", **t)
+
+    def pack(out, note, dev=("trio_dev.p12", "trio_dev.mobileprovision"),
+             dist=("trio_dist.p12", "trio_dist.mobileprovision"), dist2=("trio_dist2.p12", "trio_dist2.mobileprovision")):
+        entries = [("Trio cert/password", note)] if note is not None else []
+        for folder, (cert, prof) in [(TRIO_DEV, dev), (TRIO_DIST, dist), (TRIO_DIST2, dist2)]:
+            entries += [(f"Trio cert/{folder}/{os.path.splitext(cert)[0]}.p12", cert),
+                        (f"Trio cert/{folder}/{os.path.splitext(prof)[0]}.mobileprovision", prof)]
+        zip_(out, entries)
+
+    d, s, s2 = TRIO_PW["dev"], TRIO_PW["dist"], TRIO_PW["dist2"]
+    layouts = {
+        "names": f"{TRIO_DEV}: {d}\n{TRIO_DIST}: {s}\n{TRIO_DIST2}: {s2}\n",
+        "labels": f"Certificate passwords\nDevelopment: {d}\nDistribution: {s}\nDistribution 2: {s2}\n",
+        "equals": f"dev = {d}\ndist = {s}\ndist2 = {s2}\n",
+        "dash": f"{TRIO_DEV} - {d}\n{TRIO_DIST} - {s}\n{TRIO_DIST2} - {s2}\n",
+        "space": f"{TRIO_DEV} {d}\n{TRIO_DIST} {s}\n{TRIO_DIST2} {s2}\n",
+        "nextline": f"Development password\n{d}\nDistribution password\n{s}\nDistribution 2 password\n{s2}\n",
+        "bare": f"{d}\n{s}\n{s2}\n",
+    }
+    for name, text in layouts.items():
+        pack(f"trio_{name}.zip", text.encode())
+    names = layouts["names"]
+    pack("trio_crlf.zip", names.replace("\n", "\r\n").encode())
+    pack("trio_utf16.zip", names.encode("utf-16"))                   # Notepad's "Unicode": BOM, little-endian
+    pack("trio_utf16be.zip", b"\xfe\xff" + names.encode("utf-16-be"))
+    pack("trio_utf8bom.zip", b"\xef\xbb\xbf" + layouts["bare"].encode())
+    pack("trio_shared.zip", f"Password: {shared}\n".encode(), dev=("trio_dev_shared.p12", "trio_dev.mobileprovision"),
+         dist=("trio_dist_shared.p12", "trio_dist.mobileprovision"),
+         dist2=("trio_dist2_shared.p12", "trio_dist2.mobileprovision"))
+    pack("trio_shared_bare.zip", f"{shared}\n".encode(), dev=("trio_dev_shared.p12", "trio_dev.mobileprovision"),
+         dist=("trio_dist_shared.p12", "trio_dist.mobileprovision"),
+         dist2=("trio_dist2_shared.p12", "trio_dist2.mobileprovision"))
+    # Mixes, all with the "names" note.
+    pack("trio_same_cert.zip", names.encode(), dist2=("trio_dist.p12", "trio_dist_app.mobileprovision"))
+    pack("trio_same_profile.zip", names.encode(), dist2=("trio_dist.p12", "trio_dist_copy.mobileprovision"))
+    pack("trio_dev_away.zip", names.encode(), dev=("trio_dev.p12", "trio_dev_away.mobileprovision"))
+    pack("trio_dev_expired.zip", names.encode(), dev=("trio_dev_old.p12", "trio_dev_old.mobileprovision"))
+    pack("trio_dev_locked.zip", names.encode(), dev=("trio_dev_other.p12", "trio_dev.mobileprovision"))
+    pack("trio_two_locked.zip", names.replace(d, "x").replace(s2, "y").encode(),
+         dev=("trio_dev.p12", "trio_dev.mobileprovision"))
+    pack("trio_no_note.zip", None)
+
+
 def main():
     shutil.rmtree(OUT, ignore_errors=True)
     os.makedirs(OUT)
@@ -315,6 +391,7 @@ def main():
     # An .esigncert is (reportedly) a ZIP.
     shutil.copy(os.path.join(OUT, "rc2_pack.zip"), os.path.join(OUT, "pack.esigncert"))
 
+    trio_fixtures()
     ocsp_fixtures()
 
     for f in os.listdir(OUT):

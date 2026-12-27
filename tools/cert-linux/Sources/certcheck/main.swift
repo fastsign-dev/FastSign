@@ -31,10 +31,11 @@ struct Run {
 
 func intake(_ names: [String], typed: String? = nil, device: DeviceContext = here,
             revocation: [String: CertificateIntake.Revocation] = [:], choice: String? = nil, skipLocked: Bool = false,
-            extra: [IntakeFile] = [], links: [String] = []) -> Run {
+            extra: [IntakeFile] = [], links: [String] = [], known: [String] = []) -> Run {
     let files = names.map { IntakeFile(path: $0, data: load($0)) } + extra
     let inputs = CertificateIntake.gather(files, linkPasswords: links)
-    let analysis = CertificateIntake.analyse(inputs, typed: typed, exportPassword: "export-test", trustRootPEM: rootPEM)
+    let analysis = CertificateIntake.analyse(inputs, typed: typed, known: known, exportPassword: "export-test",
+                                             trustRootPEM: rootPEM)
     let context = CertificateIntake.Context(now: Date(), device: device, revocation: revocation)
     return Run(analysis: analysis, decision: CertificateIntake.decide(analysis, context, choice: choice, skipLocked: skipLocked))
 }
@@ -206,7 +207,8 @@ if case .ready(let pair, _, _, _) = intake(["locked_dist.zip"], skipLocked: true
 check(CertificateIntake.alsoAddedNote(1).text == "Also added 1 more certificate from these files." &&
       CertificateIntake.alsoAddedNote(3).text == "Also added 3 more certificates from these files.", "also added note")
 
-expectProblem("locked dist next to a dev pair", intake(["locked_dist.zip"]), .needsPassword, canSkip: true)
+expectProblem("locked dist next to a dev pair", intake(["locked_dist.zip"]), .needsPassword, canSkip: true,
+              contains: "may be a better certificate")
 expectProblem("holder: canSkip names the pair it would use", intake(["locked_dist.zip"]), .needsPassword, canSkip: true,
               hasCandidate: true)
 expectReady("locked dist skipped", intake(["locked_dist.zip"], skipLocked: true), kind: .development)
@@ -439,6 +441,139 @@ do {
               "\(extras.map(\.profile.profile.name))")
     } else { check(false, "one p12, three profiles: ready", describe(run.decision)) }
 }
+
+// MARK: One ZIP, three certificates (a development one and two distribution ones), one password note
+
+/// What a whole import ends with, the way LiveEngine runs it: the pick (the recommended one when several are as good),
+/// every extra, and what the notes say about the rest.
+struct Whole {
+    var run: Run
+    var added: [CertificateIntake.Pair]
+    var leftOut: [CertificateIntake.LeftOut]
+    var notes: [CertificateImportNote]
+    var leaves: Set<String> { Set(added.map { $0.identity.info.commonName }) }
+    var said: String { notes.map(\.text).joined(separator: " ") }
+}
+
+func importWhole(_ name: String, typed: String? = nil, revocation: [String: CertificateIntake.Revocation] = [:],
+                 skipLocked: Bool = false, known: [String] = []) -> Whole {
+    var run = intake([name], typed: typed, revocation: revocation, skipLocked: skipLocked, known: known)
+    if case .choose(let candidates, _) = run.decision, let pick = candidates.first(where: \.recommended) {
+        run = intake([name], typed: typed, revocation: revocation, choice: pick.id, skipLocked: skipLocked, known: known)
+    }
+    guard case .ready(let pair, _, let notes, _) = run.decision else { return Whole(run: run, added: [], leftOut: [], notes: []) }
+    let context = CertificateIntake.Context(now: Date(), device: here, revocation: revocation)
+    let added = [pair] + CertificateIntake.extras(run.analysis, context, besides: pair)
+    let leftOut = CertificateIntake.leftOut(run.analysis, context, saved: Set(added.map(\.identity.info.sha256)))
+    return Whole(run: run, added: added, leftOut: leftOut,
+                 notes: CertificateIntake.importNotes(notes, alsoAdded: added.count - 1, leftOut: leftOut))
+}
+
+let trioDevCN = "Apple Development: Trio Test (TEAMID0007)"
+let trioDistCN = "iPhone Distribution: Trio Test (TEAMID0007)"
+let trioDist2CN = "Apple Distribution: Trio Test (TEAMID0007)"
+let trioAll: Set<String> = [trioDevCN, trioDistCN, trioDist2CN]
+let trioDevFile = "development_0f1e2d3c-a01/trio_dev.p12"
+
+// Every way people write the password note. Before, a password with a space in it was only found after a ":" or "=",
+// so in most of these only the distribution certificate opened and the other two were dropped without a word.
+for layout in ["names", "labels", "equals", "dash", "space", "nextline", "bare", "crlf", "utf16", "utf16be", "utf8bom",
+               "shared", "shared_bare"] {
+    let whole = importWhole("trio_\(layout).zip")
+    check(whole.leaves == trioAll && whole.leftOut.isEmpty, "trio \(layout): all three added, nothing left out",
+          "\(whole.leaves.sorted()) left out \(whole.leftOut) \(describe(whole.run.decision))")
+    check(whole.said.contains("Also added 2 more certificates") && !whole.said.contains("Didn't add"),
+          "trio \(layout): says the other two were added", whole.said)
+}
+
+// Mixes of certificates, all with the same note.
+do {
+    // The second distribution folder holds the same certificate with a profile for one app: both profiles kept.
+    let sameCert = importWhole("trio_same_cert.zip")
+    check(sameCert.leaves == [trioDevCN, trioDistCN] && sameCert.added.count == 3 && sameCert.leftOut.isEmpty,
+          "trio, same certificate twice, other App ID: kept beside, nothing left out",
+          "\(sameCert.added.map(\.profile.profile.name)) \(sameCert.leftOut)")
+    // Same certificate, a profile that's the same in all but name: one copy, and the certificate isn't missing.
+    let sameProfile = importWhole("trio_same_profile.zip")
+    check(sameProfile.leaves == [trioDevCN, trioDistCN] && sameProfile.added.count == 2 && sameProfile.leftOut.isEmpty,
+          "trio, same certificate twice, same profile: one copy, nothing left out",
+          "\(sameProfile.added.map(\.profile.profile.name)) \(sameProfile.leftOut)")
+
+    // A development certificate is never dropped for being one. When it can't be used, the note says which and why.
+    let away = importWhole("trio_dev_away.zip")
+    check(away.leaves == [trioDistCN, trioDist2CN] && away.leftOut == [.init(file: trioDevFile, reason: .deviceNotIncluded)],
+          "trio, dev profile without this device: left out and named", "\(away.leaves) \(away.leftOut)")
+    check(away.said.contains("Didn't add \(trioDevFile): it isn't for this \(Device.name).")
+          && away.said.contains("Also added 1 more certificate"), "trio, dev without this device: note", away.said)
+
+    let devSHA = ZS.certInfo(load("trioDev.cer"))!.sha256
+    let revoked = importWhole("trio_names.zip", revocation: [devSHA: .init(revoked: true, revokedAt: revokedAt)])
+    check(revoked.leaves == [trioDistCN, trioDist2CN] && revoked.leftOut == [.init(file: trioDevFile, reason: .revoked)]
+          && revoked.said.contains("Didn't add \(trioDevFile): Apple revoked it."), "trio, dev revoked: left out and named",
+          "\(revoked.leaves) \(revoked.said)")
+
+    let expired = importWhole("trio_dev_expired.zip")
+    check(expired.leaves == [trioDistCN, trioDist2CN] && expired.leftOut.map(\.reason) == [.certificateExpired]
+          && expired.said.contains("it has expired"), "trio, dev expired: left out and named", "\(expired.leaves) \(expired.said)")
+
+    // A dev .p12 the note doesn't open, next to two distribution pairs that do. Before, it was dropped without asking.
+    let otherDevFile = "development_0f1e2d3c-a01/trio_dev_other.p12"
+    let locked = intake(["trio_dev_locked.zip"])
+    expectProblem("trio, dev locked: asks for its password", locked, .needsPassword, canSkip: true,
+                  contains: "\(otherDevFile) is locked, so FastSign can't add it yet.", hasCandidate: true)
+    let skipped = importWhole("trio_dev_locked.zip", skipLocked: true)
+    check(skipped.leaves == [trioDistCN, trioDist2CN]
+          && skipped.said.contains("Didn't add \(otherDevFile): it's locked."),
+          "trio, dev locked, skipped: named", "\(skipped.leaves) \(skipped.said)")
+    let unlocked = importWhole("trio_dev_locked.zip", typed: "not in the note")
+    check(unlocked.leaves == trioAll && unlocked.leftOut.isEmpty, "trio, dev locked, password typed: all three",
+          "\(unlocked.leaves) \(describe(unlocked.run.decision))")
+
+    // Two locked. The first typed password opens one, so the next ask isn't "wrong password", and it's remembered.
+    let first = intake(["trio_two_locked.zip"])
+    expectProblem("trio, two locked: asks", first, .needsPassword, canSkip: true)
+    let devPW = "Dv:7 q=2", dist2PW = "k9 z!m"
+    expectProblem("trio, two locked, one typed: asks for the other, not wrong", intake(["trio_two_locked.zip"], typed: dist2PW),
+                  .needsPassword, canSkip: true, contains: "development_0f1e2d3c-a01")
+    expectProblem("trio, two locked, a wrong one typed: wrong password",
+                  intake(["trio_two_locked.zip"], typed: "nope", known: [dist2PW]), .wrongPassword)
+    let both = importWhole("trio_two_locked.zip", typed: devPW, known: [dist2PW])
+    check(both.leaves == trioAll && both.leftOut.isEmpty, "trio, two locked, both typed: all three",
+          "\(both.leaves) \(describe(both.run.decision))")
+
+    // The note alone, when several are left out.
+    let many: [CertificateIntake.LeftOut] = [.init(file: "a/1.p12", reason: .revoked), .init(file: "b/2.p12", reason: .needsPassword),
+                                             .init(file: "c/3.p12", reason: .certificateExpired), .init(file: "d/4.p12", reason: .mismatch)]
+    check(CertificateIntake.leftOutNote(Array(many.prefix(2)))?.text == "Didn't add a/1.p12 (Apple revoked it) or b/2.p12 (it's locked).",
+          "left out note, two", CertificateIntake.leftOutNote(Array(many.prefix(2)))?.text ?? "-")
+    check(CertificateIntake.leftOutNote(many)?.text
+          == "Didn't add a/1.p12 (Apple revoked it), b/2.p12 (it's locked), c/3.p12 (it has expired) or 1 more.",
+          "left out note, four", CertificateIntake.leftOutNote(many)?.text ?? "-")
+    check(CertificateIntake.leftOutNote([]) == nil, "left out note, none")
+    for kind in CertificateImportProblem.Kind.allCases {
+        let text = CertificateIntake.leftOutNote([.init(file: "x.p12", reason: kind)])?.text ?? ""
+        check(!text.contains("\u{2014}") && text.hasSuffix("."), "left out note copy \(kind.rawValue)", text)
+    }
+    let base = [CertificateImportNote(kind: .revocationNotChecked, text: "r"), CertificateImportNote(kind: .otherPairs, text: "o")]
+    check(CertificateIntake.importNotes(base, alsoAdded: 0, leftOut: []).map(\.kind) == [.revocationNotChecked, .otherPairs],
+          "import notes: nothing else, unchanged")
+    check(CertificateIntake.importNotes(base, alsoAdded: 2, leftOut: [many[0]]).map(\.kind) == [.alsoAdded, .leftOut, .revocationNotChecked]
+          && CertificateIntake.importNotes(base, alsoAdded: 2, leftOut: [many[0]])[1].text.hasPrefix("Didn't add"),
+          "import notes: also added, then left out, vague one gone")
+}
+
+// However much there is to try, the common passwords still get their turn.
+do {
+    let run = intake(["p12_only.zip"], links: (0..<60).map { "wrong\($0)" })
+    check(run.analysis.opened.first?.source == .common, "a common password works after sixty wrong ones", describe(run.decision))
+}
+
+// A chatty note stays short.
+let chatty = (1...12).map { "Line \($0) of a long thank you note with words: and more words" }.joined(separator: "\n")
+check(CertificateIntake.passwordsFromNotes([chatty]).count <= CertificateIntake.maxNotePasswords, "note passwords are capped")
+check(CertificateIntake.passwordsFromNotes(["dev - pass word"]).contains("pass word"), "note password after a dash, with a space")
+check(CertificateIntake.noteText(Data("a: b".utf16.flatMap { [UInt8($0 & 0xff), UInt8($0 >> 8)] })) == "a: b", "UTF-16 without a BOM")
+check(CertificateIntake.noteText(Data([0xEF, 0xBB, 0xBF]) + Data("x".utf8)) == "x", "UTF-8 BOM dropped")
 
 if let i = args.firstIndex(of: "--ocsp") {
     let dir = URL(fileURLWithPath: args[i + 1])

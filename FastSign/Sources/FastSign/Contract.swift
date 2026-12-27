@@ -306,7 +306,7 @@ public struct CertificateImportReport: Sendable, Equatable {
 /// Something worth one line under a certificate that did import.
 public struct CertificateImportNote: Sendable, Equatable, Hashable, Identifiable {
     public enum Kind: String, Sendable {
-        case expiresSoon, revocationNotChecked, deviceNotChecked, passwordFound, otherPairs, alsoAdded
+        case expiresSoon, revocationNotChecked, deviceNotChecked, passwordFound, otherPairs, alsoAdded, leftOut
     }
     public var kind: CertificateImportNote.Kind
     public var text: String
