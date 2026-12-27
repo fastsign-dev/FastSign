@@ -136,7 +136,8 @@ enum FieldShader {
     }
 
     // iOS's own progress, along the front edge of the glass from left to right.
-    struct Rim { float4 position [[position]]; float along; float across; };
+    // The glass looks thinner towards both sides until there's nothing left of it, and so does the line.
+    struct Rim { float4 position [[position]]; float along; float across; float reach; };
     vertex Rim rimVertex(uint vid [[vertex_id]], constant Uniforms &u [[buffer(0)]], constant float4 *line [[buffer(1)]],
                          constant float *lengths [[buffer(2)]]) {
         float4 v = line[vid / 2];                    // place and outward direction, for a side of 1
@@ -145,6 +146,7 @@ enum FieldShader {
         r.position = ndc(u.place.xy + float2(0, 1.5 * k) + v.xy * side + v.zw * out, u);
         r.along = lengths[vid / 2] * side;
         r.across = out;
+        r.reach = min(1.5, 1.5 * k * max(v.w, 0.0));
         return r;
     }
     fragment float4 rimFragment(Rim in [[stage_in]], constant Uniforms &u [[buffer(0)]]) {
@@ -154,8 +156,9 @@ enum FieldShader {
         float3 tint = mix(u.tint.rgb, float3(0.505), u.rim.w);
         float4 under = light > 0.5 ? float4(tint * 0.26, 1) : float4(0.16);
         float3 over = light > 0.5 ? mix(mix(tint, float3(1), 0.12), float3(0.67), u.rim.w) : float3(1);
-        float4 c = under * (1 - smoothstep(1.5 - px, 1.5 + px, track));
-        float a = u.rim.x > 0.002 ? 1 - smoothstep(1.5 - px, 1.5 + px, run) : 0;
+        float tip = saturate(in.reach * 2);
+        float4 c = under * (1 - smoothstep(in.reach - px, in.reach + px, track)) * tip;
+        float a = u.rim.x > 0.002 ? (1 - smoothstep(in.reach - px, in.reach + px, run)) * tip : 0;
         return (float4(over * a, a) + c * (1 - a)) * u.rim.y;
     }
     """
