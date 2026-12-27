@@ -6,6 +6,8 @@ import UIKit
 struct SigningField: View {
     let url: URL?
     let data: Data?
+    /// A bigger file of `data`, if there is one.
+    let large: URL?
     let palette: IconPalette?
     let scene: FieldScene
     let hashed: @Sendable () -> Double?
@@ -54,7 +56,7 @@ struct SigningField: View {
         source.image = small?.cgImage
         if small != nil || url == nil && data == nil || art == nil { await bake(source, kit) }
         // The palette says how the icon is cut, and this runs again when it comes.
-        guard palette != nil, let large = await IconStore.shared.large(url: url, data: data)?.cgImage, !Task.isCancelled,
+        guard palette != nil, let large = await IconStore.shared.large(url: large ?? url, data: large == nil ? data : nil)?.cgImage, !Task.isCancelled,
               large.width > (small?.cgImage?.width ?? 0) else { return }
         source.image = large
         await bake(source, kit)

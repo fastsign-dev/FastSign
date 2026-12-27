@@ -34,6 +34,8 @@ final class InstallSession: Identifiable {
     let request: InstallRequest
     let isFirstInstall: Bool
     let startedAt: Date
+    /// The icon it'll have, so yours if you picked one. `largeIcon` is the big file of that.
+    let iconURL: URL?, iconPNG: Data?, largeIcon: URL?
     /// The certificate it's being signed with, for the record.
     @ObservationIgnored var signer: Certificate?
 
@@ -117,6 +119,9 @@ final class InstallSession: Identifiable {
         self.request = request
         self.isFirstInstall = isFirstInstall
         self.startedAt = startedAt
+        (iconURL, iconPNG) = AppModel.icon(for: request)
+        largeIcon = request.options.iconID.map { CustomIcon.folder($0).appendingPathComponent(CustomIcon.large) }
+            .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
     }
 
     /// Everything from the engine comes in here. New stages show right away, numbers only 15 times a second.

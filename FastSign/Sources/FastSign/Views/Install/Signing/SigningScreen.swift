@@ -65,12 +65,12 @@ struct SigningScreen: View {
             let wordsTop = over ? metrics.restingTop(wordsHeight) : metrics.wordsTop
 
             ZStack(alignment: .top) {
-                PaletteReader(url: session.request.iconURL, data: session.request.iconPNG) { read in
+                PaletteReader(url: session.iconURL, data: session.iconPNG) { read in
                     // The page people come from has worked it out already, so the screen needn't open grey.
-                    let palette = read ?? IconStore.shared.cachedPalette(url: session.request.iconURL, data: session.request.iconPNG)
+                    let palette = read ?? IconStore.shared.cachedPalette(url: session.iconURL, data: session.iconPNG)
                     let tint = AppPageView.tint(palette)
                     SigningWash(tint: tint, drained: phase == .failed)
-                    SigningField(url: session.request.iconURL, data: session.request.iconPNG, palette: palette,
+                    SigningField(url: session.iconURL, data: session.iconPNG, large: session.largeIcon, palette: palette,
                                  scene: scene(metrics, wordsTop: wordsTop, tint: tint), hashed: session.hashed)
                         .frame(width: metrics.size.width, height: metrics.wordsTop + 40)
                 }

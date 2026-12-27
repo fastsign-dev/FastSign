@@ -158,6 +158,12 @@ extension AppModel {
         guard let id else { return nil }
         return try? Data(contentsOf: CustomIcon.folder(id).appendingPathComponent(CustomIcon.preview))
     }
+
+    /// What the app looks like once it's installed: the icon you picked, or its own.
+    static func icon(for request: InstallRequest) -> (url: URL?, data: Data?) {
+        if let own = iconPreview(request.options.iconID) { return (nil, own) }
+        return (request.iconURL, request.iconPNG)
+    }
 }
 
 /// Turns a picked image into the PNGs an app needs. Not on the main actor.
@@ -177,7 +183,8 @@ enum CustomIconWriter {
                 throw Failure.couldNotSave
             }
             let source = UIImage(cgImage: cgImage, scale: 1, orientation: image.imageOrientation)
-            for (name, pixels) in CustomIcon.files.map({ ($0.name, $0.pixels) }) + [(CustomIcon.preview, 180)] {
+            let large = min(1024, max(180, min(cgImage.width, cgImage.height)))
+            for (name, pixels) in CustomIcon.files.map({ ($0.name, $0.pixels) }) + [(CustomIcon.preview, 180), (CustomIcon.large, large)] {
                 guard let png = render(source, pixels: pixels) else { throw Failure.couldNotSave }
                 do { try png.write(to: folder.appendingPathComponent(name), options: .atomic) } catch { throw Failure.couldNotSave }
             }

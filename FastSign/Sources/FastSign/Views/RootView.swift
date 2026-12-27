@@ -307,7 +307,7 @@ struct InstallAccessory: View {
         if let session = model.session {
             Button { model.showInstallSheet = true } label: {
                 HStack(spacing: 10) {
-                    AppIcon(url: session.request.iconURL, data: session.request.iconPNG, size: 28)
+                    AppIcon(url: session.iconURL, data: session.iconPNG, size: 28)
                     Text(session.request.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)

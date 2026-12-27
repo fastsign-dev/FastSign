@@ -741,13 +741,13 @@ final class AppModel {
         var signed = request.options
         signed.replacingCertificateApp = false
         signed.expectedSHA256 = nil
+        let icon = Self.icon(for: request)
         var record = InstalledApp(installedBundleID: installedID, originalBundleID: whose.original,
                                   canonicalBundleID: whose.canonical,
                                   name: request.options.displayName ?? request.title,
                                   variant: request.subtitle, version: request.version,
                                   sizeBytes: request.sizeBytes ?? done.downloadTotal,
-                                  iconURL: request.options.iconID == nil ? request.iconURL : nil,
-                                  iconPNG: Self.iconPreview(request.options.iconID) ?? request.iconPNG,
+                                  iconURL: icon.url, iconPNG: icon.data,
                                   sourceName: request.sourceName, downloadURL: request.downloadURL,
                                   teamID: signer?.teamID, secondCopy: whose.isCopy, installedAt: .now,
                                   certificateID: signer?.id, signerName: signer.map(Pass.holder),

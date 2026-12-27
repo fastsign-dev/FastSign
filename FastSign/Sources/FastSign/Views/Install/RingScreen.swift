@@ -91,7 +91,7 @@ struct RingScreen: View {
             let centre = waiting ? metrics.waitCentre : metrics.homeCentre
 
             ZStack(alignment: .top) {
-                PaletteReader(url: session.request.iconURL, data: session.request.iconPNG) { palette in
+                PaletteReader(url: session.iconURL, data: session.iconPNG) { palette in
                     if fullColour {
                         ColourField(palette: palette, drained: phase == .failed)
                     } else {
@@ -194,7 +194,7 @@ struct RingScreen: View {
                          : fullColour ? Color.white : (scheme == .dark ? Theme.lime : Theme.limeText),
                      track: Color.primary.opacity(fullColour ? 0.2 : 0.1),
                      lineWidth: RingMetrics.stroke)
-            AppIcon(url: session.request.iconURL, data: session.request.iconPNG, size: RingMetrics.icon)
+            AppIcon(url: session.iconURL, data: session.iconPNG, size: RingMetrics.icon)
                 .saturation(failed ? 0 : 1)
                 .opacity(failed ? 0.55 : 1)
                 .animation(.easeOut(duration: 0.4), value: failed)

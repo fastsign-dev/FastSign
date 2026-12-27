@@ -54,6 +54,8 @@ enum CustomIcon {
     static let padNames = ["FSIcon60x60", "FSIcon76x76", "FSIcon83.5x83.5"]
     /// A 180 px copy for FastSign's own screens (Library, Customise).
     static let preview = "preview.png"
+    /// As big as it came, up to 1024 px, for the install screen. Icons picked in older versions don't have it.
+    static let large = "large.png"
 
     static var root: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
