@@ -205,6 +205,7 @@ struct ReinstallProgressCard: View {
         }
         switch run.paused {
         case .failed where run.remaining < 2: return "The install screen says why."
+        case .failed where run.remaining == 2: return "The install screen says why. The other app is waiting."
         case .failed: return "The install screen says why. The other \(ReinstallOffer.apps(run.remaining - 1)) are waiting."
         case .stopped: return "\(ReinstallOffer.apps(run.remaining)) still to go."
         case nil:
