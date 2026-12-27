@@ -171,8 +171,10 @@ enum CustomIconWriter {
     enum Failure: Error { case unreadable, couldNotSave }
 
     static func save(_ data: Data) async throws -> String {
-        try await Task.detached(priority: .userInitiated) {
-            guard let image = UIImage(data: data), let cgImage = image.cgImage ?? image.preparingForDisplay()?.cgImage else {
+        let svg = SVGIcon.isSVG(data)
+        let drawn = svg ? await SVGIcon.draw(data, side: 1024) : nil
+        return try await Task.detached(priority: .userInitiated) {
+            guard let image = svg ? drawn : UIImage(data: data), let cgImage = image.cgImage ?? image.preparingForDisplay()?.cgImage else {
                 throw Failure.unreadable
             }
             let id = UUID().uuidString.lowercased()
@@ -184,26 +186,34 @@ enum CustomIconWriter {
             }
             let source = UIImage(cgImage: cgImage, scale: 1, orientation: image.imageOrientation)
             let large = min(1024, max(180, min(cgImage.width, cgImage.height)))
+            let behind = svg ? plate(for: source) : nil
             for (name, pixels) in CustomIcon.files.map({ ($0.name, $0.pixels) }) + [(CustomIcon.preview, 180), (CustomIcon.large, large)] {
-                guard let png = render(source, pixels: pixels) else { throw Failure.couldNotSave }
+                guard let png = render(source, pixels: pixels, plate: behind) else { throw Failure.couldNotSave }
                 do { try png.write(to: folder.appendingPathComponent(name), options: .atomic) } catch { throw Failure.couldNotSave }
             }
             return id
         }.value
     }
 
-    /// Fills a square, with black behind it because iOS does that anyway.
-    static func render(_ image: UIImage, pixels: Int) -> Data? {
+    /// Most SVGs are only a symbol, often a black one, or a wide logo. Those get something behind them, like in the lists.
+    private static func plate(for image: UIImage) -> UIColor? {
+        let palette = IconPalette(image: image), size = image.size
+        guard palette.wantsPlate || max(size.width, size.height) > 1.1 * min(size.width, size.height) else { return nil }
+        return palette.dominant.brightness > 0.9 && palette.dominant.saturation < 0.1 ? .black : .white
+    }
+
+    /// Fills a square, with black behind it because iOS does that anyway. With a `plate` it all fits, with room around it.
+    static func render(_ image: UIImage, pixels: Int, plate: UIColor? = nil) -> Data? {
         let side = CGFloat(pixels)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
         let size = image.size
         guard size.width > 0, size.height > 0 else { return nil }
-        let scale = max(side / size.width, side / size.height)
+        let scale = plate == nil ? max(side / size.width, side / size.height) : 0.8 * min(side / size.width, side / size.height)
         let width = size.width * scale, height = size.height * scale
         return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).pngData { context in
-            UIColor.black.setFill()
+            (plate ?? .black).setFill()
             context.fill(CGRect(x: 0, y: 0, width: side, height: side))
             image.draw(in: CGRect(x: (side - width) / 2, y: (side - height) / 2, width: width, height: height))
         }
