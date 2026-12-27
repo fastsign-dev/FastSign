@@ -74,9 +74,9 @@ enum EntitlementPlanner {
     }
 
     /// `fillMissing`: if an app doesn't say what it needs, give it what the profile has. Not for our own update, that
-    /// keeps exactly what it had.
+    /// keeps exactly what it had. `opensGroup`: what opensGroup(app:mentions:) said.
     static func plan(app: URL, profile: ProvisioningProfile, options: SignOptions, ledger: AppGroupLedger = AppGroupLedger(),
-                     fillMissing: Bool = true) -> SigningPlan {
+                     fillMissing: Bool = true, opensGroup: Bool = false) -> SigningPlan {
         let team = profile.teamID
         let bundles = nestedBundles(app: app)
         let mainInfo = bundles.first?.info ?? [:]
@@ -144,6 +144,11 @@ enum EntitlementPlanner {
                 appGroups.append(group)
             }
         }
+        // It can't say which group it wants, but it can look up which one it got, so any name will do.
+        if fillMissing, opensGroup, appGroups.isEmpty, profile.appGroups.contains(where: { $0 != "*" }), !originalMain.isEmpty {
+            appGroups = ["group." + originalMain]
+            plan.log.append("/: its code uses an App Group but doesn't say which, so it gets one from the profile.")
+        }
         plan.groupLedger = ledger
         if !appGroups.isEmpty {
             let allocation = plan.groupLedger.allocate(appGroups: appGroups, profileGroups: profile.appGroups.filter { $0 != "*" },
@@ -180,6 +185,18 @@ enum EntitlementPlanner {
                                       entitlements: granted))
         }
         return plan
+    }
+
+    /// What an app calls to open its App Group's folder.
+    static let groupCall = "containerURLForSecurityApplicationGroupIdentifier"
+
+    /// Some apps are shared unsigned, like Mond, so they can't say they want an App Group. True if that's the case and
+    /// the code opens one anyway. `mentions` looks for names in a file (TweakFixer.run).
+    static func opensGroup(app: URL, mentions: (URL, [String]) throws -> Bool) rethrows -> Bool {
+        guard let info = (try? InfoPlistEditor.readDict(app.appendingPathComponent("Info.plist"))),
+              let name = info["CFBundleExecutable"] as? String else { return false }
+        let code = app.appendingPathComponent(name)
+        return Entitlements.parse(ZS.inspectMachO(code).entitlements).isEmpty ? try mentions(code, [groupCall]) : false
     }
 
     /// Grants that change how an app behaves, or that need a value only the app knows.

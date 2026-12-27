@@ -406,6 +406,30 @@ func customiseTests(_ t: TestRun, work: URL) throws {
         t.check(plan.teamID == "TEAM123456", "plan carries the team")
         // There's no executable in here, so it has no app group. Nothing should change.
         t.check(plan.groupLedger == ledger && plan.groupMap.isEmpty, "app groups: no groups asked, ledger untouched")
+
+        // Unsigned, so it says nothing, but its code opens a group.
+        let key = "com.apple.security.application-groups"
+        func bare(_ id: String, code: String) throws -> URL {
+            let app = work.appendingPathComponent("plan-groups/\(id).app")
+            try writePlist(["CFBundleIdentifier": id, "CFBundleExecutable": "A"], app.appendingPathComponent("Info.plist"), .xml)
+            try Data(code.utf8).write(to: app.appendingPathComponent("A"))
+            return app
+        }
+        func groups(_ plan: SigningPlan) -> [String]? { plan.bundles.first?.entitlements[key] as? [String] }
+        let opens = try bare("com.opens", code: "xx\0" + EntitlementPlanner.groupCall + "\0xx")
+        let quiet = try bare("com.quiet", code: "nothing about groups")
+        t.check(EntitlementPlanner.opensGroup(app: opens, mentions: TweakFixer.mentions) && !EntitlementPlanner.opensGroup(app: quiet, mentions: TweakFixer.mentions),
+                "app groups: finds out whether an unsigned app uses one")
+        let given = EntitlementPlanner.plan(app: opens, profile: p, options: SignOptions(), ledger: ledger, opensGroup: true)
+        t.check(groups(given) == ["group.p.2"], "app groups: an unsigned app that uses one gets a free one", "\(given.log)")
+        t.check(EntitlementPlanner.plan(app: opens, profile: p, options: SignOptions(), ledger: given.groupLedger, opensGroup: true).groupMap == given.groupMap,
+                "app groups: and keeps it when it's signed again")
+        let left = EntitlementPlanner.plan(app: quiet, profile: p, options: SignOptions(), ledger: ledger)
+        t.check(groups(left) == nil && left.groupLedger == ledger, "app groups: an unsigned app that doesn't use them doesn't take one", "\(left.log)")
+        t.check(groups(EntitlementPlanner.plan(app: opens, profile: try profile("*"), options: SignOptions(), opensGroup: true)) == nil,
+                "app groups: nothing to give if the profile has none")
+        t.check(groups(EntitlementPlanner.plan(app: opens, profile: p, options: SignOptions(), fillMissing: false, opensGroup: true)) == nil,
+                "app groups: our own update isn't given one")
     }
 
     // MARK: Explicit profile ID, overridden bundle ID, Live Activities / Dynamic Island extensions

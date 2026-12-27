@@ -291,9 +291,10 @@ enum SignPipeline {
         try beforePlan()
         steps.mark(nil)
 
+        let opensGroup = try input.selfUpdate == nil && EntitlementPlanner.opensGroup(app: app, mentions: mentions)
         func planned() -> SigningPlan {
             EntitlementPlanner.plan(app: app, profile: input.profile, options: options, ledger: input.groupLedger,
-                                    fillMissing: input.selfUpdate == nil)
+                                    fillMissing: input.selfUpdate == nil, opensGroup: opensGroup)
         }
         var plan = planned()
         // Watch apps and App Clips go anyway. If there are other encrypted extensions, take those out too, plan again
