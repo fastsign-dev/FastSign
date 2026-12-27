@@ -2,8 +2,8 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Customise. The app page turns into this: the icon, the name, the bundle ID, Duplicate and all the settings. Get
-/// stays where it was.
+/// Customise. The app page turns into this. Basics is what most people come for: the icon, the name, the bundle ID and
+/// Duplicate. The rest is in Settings. Get stays where it was.
 struct CustomiseEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.pageLayout) private var layout
@@ -25,6 +25,7 @@ struct CustomiseEditor: View {
     /// Get / Get a Copy: the page commits the draft and starts the install.
     let get: () -> Void
 
+    @ViewState private var tab: Tab = .basics
     @ViewState private var showPhotos = false
     @ViewState private var showFiles = false
     @ViewState private var photo: PhotosPickerItem?
@@ -34,6 +35,9 @@ struct CustomiseEditor: View {
     @FocusState private var focus: Field?
 
     enum Field: Hashable { case name, bundleID, version }
+    enum Tab: String, CaseIterable {
+        case basics = "Basics", settings = "Settings"
+    }
 
     private let inset = ConfigurePrint.inset
     private var idProblem: CustomiseDraft.BundleIDProblem? { model.bundleIDProblem(draft) }
@@ -46,23 +50,27 @@ struct CustomiseEditor: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                icon
-                    .padding(.top, 12)
-                nameBox
-                    .padding(.top, 8)
-                bundleIDBox
-                    .padding(.top, 16)
-                duplicate
-                    .padding(.top, 16)
-                settings
-                    .padding(.top, 26)
-                extensionsSection
+                switch tab {
+                case .basics:
+                    icon
+                    nameBox
+                        .padding(.top, 22)
+                    bundleIDBox
+                        .padding(.top, 16)
+                    duplicate
+                        .padding(.top, 16)
+                case .settings:
+                    settings
+                    extensionsSection
+                }
             }
+            .padding(.top, 14)
             .frame(maxWidth: column)
             .padding(.horizontal, layout.margin + 4)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
+        .id(tab)      // each one starts at its top
         .onChange(of: focus) { old, _ in
             if old == .bundleID { model.settle(&draft) }
         }
@@ -70,6 +78,7 @@ struct CustomiseEditor: View {
         .scrollDismissesKeyboard(.interactively)
         #if DEBUG
         .defaultScrollAnchor(lensAnchor)
+        .onAppear { if let lensTab { tab = lensTab } }
         #endif
         .safeAreaPadding(.bottom, barHeight)
         .mask { FadeUnderBar() }
@@ -80,6 +89,8 @@ struct CustomiseEditor: View {
                 .frame(maxHeight: .infinity, alignment: .bottom)
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
+        // Outside the mask, or it would fade with the page.
+        .safeAreaInset(edge: .top, spacing: 0) { tabs }
         .toolbarBackground(.hidden, for: .navigationBar)
         .modifier(NoTopEdgeEffect())
         .photosPicker(isPresented: $showPhotos, selection: $photo, matching: .images)
@@ -115,54 +126,77 @@ struct CustomiseEditor: View {
     private var lensAnchor: UnitPoint? {
         switch UserDefaults.standard.string(forKey: "FSLens") {
         case "customise-more": .bottom
-        case "customise-notifs-off": .center
+        default: nil
+        }
+    }
+
+    private var lensTab: Tab? {
+        switch UserDefaults.standard.string(forKey: "FSLens") {
+        case "customise-more", "customise-notifs-off", "customise-settings": .settings
         default: nil
         }
     }
     #endif
 
-    // MARK: Icon
+    // MARK: Tabs
 
-    private var icon: some View {
-        VStack(spacing: 0) {
-            AppIcon(url: draft.iconID == nil ? iconURL : nil, data: AppModel.iconPreview(draft.iconID) ?? iconData, size: 84)
-                .id(draft.iconID ?? "original")
-                .shadow(color: tint.opacity(0.35), radius: 24, x: 0, y: 12)
-                .transition(.opacity)
-                // The icon opens the same menu. The label's invisible, or iOS moves the icon around.
-                .overlay { iconMenu { Color.clear.contentShape(Rectangle()) } }
-                .accessibilityHidden(true)
-            iconMenu {
-                HStack(spacing: 8) {
-                    if draft.savingIcon { ProgressView().controlSize(.small) }
-                    Text("Change Icon")
-                }
-                .font(.subheadline)
-                .foregroundStyle(Color.primary.opacity(0.7))
-                .padding(.horizontal, 16)
-                .frame(minHeight: 38)
-                .padding(.top, 6)
-                .contentShape(Rectangle())
-            }
-            .accessibilityValue(draft.iconID == nil ? "Original" : "Your own")
-            .accessibilityHint("Choose a photo, a file or the original icon")
+    private var tabs: some View {
+        Picker("Customise", selection: Binding(get: { tab }, set: { picked in
+            focus = nil
+            tab = picked
+        })) {
+            ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.large)
+        .frame(maxWidth: column)
+        .padding(.horizontal, layout.margin + 4)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
     }
 
-    private func iconMenu(@ViewBuilder label: () -> some View) -> some View {
-        Menu {
-            Button("Choose Photo", systemImage: "photo.on.rectangle") { showPhotos = true }
-            Button("Choose File", systemImage: "folder") { showFiles = true }
-            if draft.iconID != nil {
-                Button("Use Original", systemImage: "arrow.uturn.backward") {
-                    withAnimation(Theme.smooth) { draft.iconID = nil }
-                }
+    /// Get is off because of something you can't see from here.
+    private var problemElsewhere: Tab? {
+        let place: Tab? = nameMissing || idProblem != nil ? .basics : versionInvalid ? .settings : nil
+        return place == tab ? nil : place
+    }
+
+    // MARK: Icon
+
+    private var icon: some View {
+        VStack(spacing: 10) {
+            HomePreview(url: draft.iconID == nil ? iconURL : nil, data: AppModel.iconPreview(draft.iconID) ?? iconData,
+                        name: draft.name, saving: draft.savingIcon,
+                        original: draft.isCopy ? (iconURL, iconData, draft.originalName) : nil, tint: tint)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { iconButtons }
+                VStack(spacing: 8) { iconButtons }
             }
-        } label: {
-            label()
         }
-        .menuOrder(.fixed)
+    }
+
+    @ViewBuilder private var iconButtons: some View {
+        iconButton("Choose Photo") { showPhotos = true }
+        iconButton("Choose File") { showFiles = true }
+        if draft.iconID != nil {
+            iconButton("Use Original") { withAnimation(Theme.smooth) { draft.iconID = nil } }
+        }
+    }
+
+    private func iconButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .fixedSize()
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .infoSurface(RoundedRectangle(cornerRadius: 14, style: .continuous), tint: tint, strength: 0.13)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(draft.savingIcon)
+        .accessibilityHint("Changes the icon")
     }
 
     private func useIcon(_ load: @escaping () async throws -> Data?) async {
@@ -321,6 +355,11 @@ struct CustomiseEditor: View {
 
     private var duplicate: some View {
         group {
+            if let suggestion {
+                CertificateIDToggle(choice: suggestion, selection: certificateSelection, titleFont: .body, spacing: 2)
+                    .modifier(SwitchRow())
+                separator
+            }
             toggleRow("Duplicate", detail: "A second app with its own data.",
                       isOn: Binding(get: { draft.isCopy }, set: setCopy))
             if draft.isCopy {
@@ -350,10 +389,7 @@ struct CustomiseEditor: View {
 
     private var settings: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header("Settings")
             group {
-                versionRow
-                separator
                 // With one certificate there is nothing to pick.
                 if model.certificates.count > 1 {
                     certificateRow
@@ -369,11 +405,8 @@ struct CustomiseEditor: View {
                 separator
                 toggleRow("Liquid Glass off", detail: "Experimental. Apps built for iOS 27 may ignore it.",
                           isOn: $draft.options.liquidGlassOff)
-                if let suggestion {
-                    separator
-                    CertificateIDToggle(choice: suggestion, selection: certificateSelection, titleFont: .body, spacing: 2)
-                        .modifier(SwitchRow())
-                }
+                separator
+                versionRow
             }
         }
     }
@@ -542,7 +575,12 @@ struct CustomiseEditor: View {
 
     private var getBar: some View {
         ConfigureGetBar {
-            ConfigureAttention(checks: attention)
+            if let place = problemElsewhere {
+                Button { tab = place } label: { errorLine("Something in \(place.rawValue) needs fixing first.") }
+                    .buttonStyle(.plain)
+            } else {
+                ConfigureAttention(checks: attention)
+            }
             getButton.frame(maxWidth: column)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
@@ -561,6 +599,77 @@ struct CustomiseEditor: View {
             ConfigureGetFace(title: draft.isCopy ? "Get a Copy" : shown.title ?? "Get", symbol: shown.symbol,
                              enabled: model.isValid(draft) && attention.worst != .blocker, action: get)
         }
+    }
+}
+
+/// How it'll look on the Home Screen, name cut off and all. A copy sits next to the original.
+private struct HomePreview: View {
+    let url: URL?
+    let data: Data?
+    let name: String
+    let saving: Bool
+    let original: (url: URL?, data: Data?, name: String)?
+    let tint: Color
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ghost
+            if let original {
+                tile(url: original.url, data: original.data, name: original.name)
+                app
+            } else {
+                app
+                ghost
+            }
+            ghost
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 26)
+        .frame(maxWidth: .infinity)
+        .background {
+            ZStack {
+                // Dark enough that the icon stands out, even though it's the same colour.
+                Color(white: 0.12)
+                LinearGradient(colors: [tint.opacity(0.36), tint.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: ConfigurePrint.radius, style: .continuous))
+        }
+        .animation(Theme.smooth, value: original == nil)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("On your Home Screen: " + (original.map { $0.name + " and " } ?? "") + name)
+    }
+
+    private var app: some View {
+        tile(url: url, data: data, name: name)
+            .overlay(alignment: .top) {
+                if saving {
+                    ZStack {
+                        Squircle().fill(.black.opacity(0.45))
+                        ProgressView().tint(.white)
+                    }
+                    .frame(width: 60, height: 60)
+                }
+            }
+    }
+
+    private func tile(url: URL?, data: Data?, name: String) -> some View {
+        VStack(spacing: 6) {
+            AppIcon(url: url, data: data, size: 60)
+            // The Home Screen doesn't grow its names either.
+            Text(name.isEmpty ? " " : name)
+                .font(.system(size: 12))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var ghost: some View {
+        VStack(spacing: 10) {
+            Squircle().fill(.white.opacity(0.14)).frame(width: 60, height: 60)
+            Capsule().fill(.white.opacity(0.14)).frame(width: 36, height: 7)
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

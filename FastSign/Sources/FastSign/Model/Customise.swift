@@ -227,7 +227,7 @@ extension AppModel {
     func openCustomiseLens(_ name: String) async {
         showOnboarding = false
         tab = .browse
-        for _ in 0..<300 where !catalogue.fullyLoaded { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<300 where !catalogue.groupsComplete { try? await Task.sleep(for: .milliseconds(100)) }
         let team = LensFixture.team
         let cert = Certificate(id: "lens-customise", name: "Apple Distribution: Alex Morgan (\(team))", teamID: team,
                                teamName: "Alex Morgan", kind: .adHoc, applicationIdentifier: "\(team).app.example.profile",

@@ -22,6 +22,8 @@ struct AppPageContext {
     let blocked: Bool
     /// The page shows an IPA opened from Files, not a catalogue app.
     let imported: Bool
+    /// Open Customise for this build.
+    let customise: () -> Void
     /// Make another build the current one.
     let select: (CatalogueBuild) -> Void
 

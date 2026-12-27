@@ -132,7 +132,6 @@ struct AppPageView: View {
 
     private func moreMenu(group: AppGroup, build: CatalogueBuild) -> some View {
         Menu {
-            Button("Customise", systemImage: "paintbrush") { startEditing(group: group, build: build, copy: false) }
             Button("Install a Copy", systemImage: "plus.square.on.square") { startEditing(group: group, build: build, copy: true) }
             if let url = build.appURL {
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
@@ -144,11 +143,10 @@ struct AppPageView: View {
                 }
             }
         } label: {
-            // A pen, not "...": Customise is the reason to open this menu, and dots never said so.
-            Image(systemName: "pencil")
+            Image(systemName: "ellipsis")
         }
         .menuOrder(.fixed)
-        .accessibilityLabel("Customise")
+        .accessibilityLabel("More")
     }
 
     private func startEditing(group: AppGroup, build: CatalogueBuild, copy: Bool) {
@@ -230,6 +228,7 @@ struct AppPageView: View {
             iconPNG: iconPNG, palette: palette, about: description(group: group, build: build),
             attention: attention, checked: current,
             blocked: !current || latest.worst == .blocker, imported: imported != nil,
+            customise: { startEditing(group: group, build: build, copy: false) },
             select: { picked in withAnimation(Theme.smooth) { selectedID = picked.id } })
         return ConfigurePage(ctx: ctx, suggestion: suggestion, selectedCertificateID: $selectedCertificateID)
     }

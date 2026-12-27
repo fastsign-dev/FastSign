@@ -102,8 +102,13 @@ struct ConfigurePage: View {
     private func dock(tint: Color, attention: [PreflightCheck]) -> some View {
         ConfigureGetBar {
             ConfigureAttention(checks: attention)
-            ConfigureGetButton(build: ctx.build, blocked: ctx.blocked, tint: tint,
-                               choice: selectedCertificateID == suggestion ? suggestion : nil)
+            let choice = selectedCertificateID == suggestion ? suggestion : nil
+            HStack(spacing: 10) {
+                // Nothing to change while it's installing, and the progress needs the room.
+                if model.pageAction(for: ctx.build, choice: choice) != .progress { ConfigureCustomiseButton(action: ctx.customise) }
+                ConfigureGetButton(build: ctx.build, blocked: ctx.blocked, tint: tint, choice: choice)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -126,13 +131,14 @@ struct ConfigureHeroGlow: View {
 /// The one line above Get: what stops it, or else what to know first.
 struct ConfigureAttention: View {
     let checks: [PreflightCheck]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let check = checks.first(where: { $0.level == .blocker }) ?? checks.first(where: { $0.level == .warning }) {
             HStack(spacing: 6) {
                 Image(systemName: check.level == .blocker ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .accessibilityHidden(true)
-                Text(check.detail ?? "\(check.label): \(check.value)").lineLimit(2)
+                Text(check.detail ?? "\(check.label): \(check.value)").lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
             }
             .font(.footnote.weight(.medium))
             .foregroundStyle(check.level == .blocker ? Theme.failure : Theme.caution)
@@ -558,6 +564,32 @@ struct ConfigureGetFace: View {
         .buttonStyle(ConfigurePress())
         .disabled(!enabled)
         .sensoryFeedback(.impact(weight: .light), trigger: title)
+    }
+}
+
+/// Next to Get, because it was too easy to miss in the corner.
+private struct ConfigureCustomiseButton: View {
+    let action: () -> Void
+    @Environment(\.tintedCard) private var card
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "slider.horizontal.3").font(.body.weight(.semibold))
+                if !typeSize.isAccessibilitySize { Text("Customise").font(.headline).fixedSize() }
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 54, maxHeight: .infinity)
+            .background { shape.fill(card.isLight ? Color.white : Color(white: 0.13)) }
+            .tintedCardEdge(shape)
+            .contentShape(shape)
+        }
+        .buttonStyle(ConfigurePress())
+        .accessibilityLabel("Customise")
+        .accessibilityHint("The icon, name, bundle ID and settings")
     }
 }
 
