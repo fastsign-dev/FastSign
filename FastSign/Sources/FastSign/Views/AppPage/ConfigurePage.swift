@@ -135,14 +135,18 @@ struct ConfigureAttention: View {
 
     var body: some View {
         if let check = checks.first(where: { $0.level == .blocker }) ?? checks.first(where: { $0.level == .warning }) {
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: check.level == .blocker ? "xmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .accessibilityHidden(true)
-                Text(check.detail ?? "\(check.label): \(check.value)").lineLimit(typeSize.isAccessibilitySize ? 5 : 2)
+                // All of it: the end is often what you'd lose. Huge text shrinks a bit instead of covering the page.
+                Text(check.detail ?? "\(check.label): \(check.value)")
+                    .lineLimit(typeSize.isAccessibilitySize ? 7 : nil)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.5 : 1)
+                    .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
             }
             .font(.footnote.weight(.medium))
             .foregroundStyle(check.level == .blocker ? Theme.failure : Theme.caution)
-            .multilineTextAlignment(.center)
+            .multilineTextAlignment(.leading)
         }
     }
 }
@@ -159,10 +163,15 @@ struct ConfigureGetBar<Content: View>: View {
             .padding(.bottom, 4)
             .frame(maxWidth: .infinity)
             .background {
-                LinearGradient(stops: [.init(color: Theme.canvas.opacity(0), location: 0), .init(color: Theme.canvas.opacity(0.92), location: 0.32),
-                                       .init(color: Theme.canvas, location: 0.6)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                // Always the same height, or the page shows through a long message.
+                VStack(spacing: 0) {
+                    LinearGradient(stops: [.init(color: Theme.canvas.opacity(0), location: 0), .init(color: Theme.canvas.opacity(0.92), location: 0.5),
+                                           .init(color: Theme.canvas, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 44)
+                    Theme.canvas
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             }
     }
 }
