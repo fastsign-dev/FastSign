@@ -21,6 +21,7 @@ enum MachOEdit {
     static let LC_LOAD_WEAK_DYLIB: UInt32 = 0x8000_0018, LC_REEXPORT_DYLIB: UInt32 = 0x8000_001F
     static let LC_LAZY_LOAD_DYLIB: UInt32 = 0x20, LC_LOAD_UPWARD_DYLIB: UInt32 = 0x8000_0023
     static let LC_RPATH: UInt32 = 0x8000_001C, LC_CODE_SIGNATURE: UInt32 = 0x1D
+    static let LC_BUILD_VERSION: UInt32 = 0x32, LC_VERSION_MIN_MACOSX: UInt32 = 0x24
     static let loadCommands: Set<UInt32> = [LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB, LC_LAZY_LOAD_DYLIB, LC_LOAD_UPWARD_DYLIB]
     static let CPU_TYPE_ARM64: UInt32 = 0x0100_000C
     static let CPU_SUBTYPE_ARM64E: UInt32 = 2
@@ -64,6 +65,13 @@ enum MachOEdit {
         var installName: String? { commands.first { $0.cmd == MachOEdit.LC_ID_DYLIB }?.string }
         var isArm64: Bool { cputype == MachOEdit.CPU_TYPE_ARM64 }
         var isArm64e: Bool { isArm64 && (cpusubtype & 0xFF) == MachOEdit.CPU_SUBTYPE_ARM64E }
+        /// Built for iOS, not for a Mac or the simulator. Old files don't say, or only which iOS.
+        var isForPhones: Bool {
+            guard let build = commands.first(where: { $0.cmd == MachOEdit.LC_BUILD_VERSION }), build.bytes.count >= 12 else {
+                return !commands.contains { $0.cmd == MachOEdit.LC_VERSION_MIN_MACOSX }
+            }
+            return MachOEdit.u32(build.bytes, 8) == 2
+        }
         /// Free bytes after the table, less the code-signature reserve.
         var free: Int { limit - tableEnd - (hasSignature ? 0 : 16) }
     }
@@ -273,6 +281,16 @@ enum MachOEdit {
             let at = (commands.lastIndex { $0.cmd == LC_RPATH }).map { $0 + 1 } ?? commands.count
             commands.insert(command(LC_RPATH, string: path, like: nil, is64: slice.is64), at: at)
             try replaceCommands(&file, slice: i, with: commands)
+        }
+    }
+
+    /// Makes the app load one more library, after all the others. The code counts them, so the order has to stay.
+    static func addLoad(_ file: inout File, _ path: String, weak: Bool) throws {
+        for i in file.slices.indices {
+            let slice = file.slices[i]
+            guard !slice.loads.contains(where: { $0.name == path }) else { continue }
+            let load = command(weak ? LC_LOAD_WEAK_DYLIB : LC_LOAD_DYLIB, string: path, like: nil, is64: slice.is64)
+            try replaceCommands(&file, slice: i, with: slice.commands + [load])
         }
     }
 

@@ -541,6 +541,7 @@ final class InstallRun {
                                        p12: paths.p12, password: password, profileURL: paths.profile, profile: profile,
                                        options: options, checkScheme: checkScheme)
         input.icon = options.iconID.map(CustomIcon.folder)
+        input.tweaks = options.tweaks.filter(\.on).map { .init(name: $0.name, folder: TweakPackage.folder($0.id)) }
         input.groupLedger = AppGroupLedger.load()
         return input
     }

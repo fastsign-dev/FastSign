@@ -71,6 +71,16 @@ extension Array where Element == PreflightCheck {
     }
 }
 
+/// A tweak from someone's own file. What's in it is in TweakPackage.folder(id).
+public struct AddedTweak: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    /// The file it came from, "MyTweak.dylib".
+    public var file: String
+    /// Off keeps it in Customise but out of the app.
+    public var on = true
+}
+
 /// What someone picked for one app. Remembered by the bundle ID it was installed with, so a copy keeps its own.
 /// InfoPlistEditor.apply does the actual editing.
 public struct SignOptions: Codable, Hashable, Sendable {
@@ -99,12 +109,14 @@ public struct SignOptions: Codable, Hashable, Sendable {
     public var notifications = true
     /// The certificate for this app. nil is whichever one Library uses.
     public var certificateID: String? = nil
+    /// Tweaks to put into the app, in the order they were added.
+    public var tweaks: [AddedTweak] = []
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
         case bundleID, displayName, certificateApp, secondCopy, removeExtensions, expectedSHA256
-        case version, iconID, fileSharing, proMotion, gameMode, liquidGlassOff, keepURLSchemes, notifications, certificateID
+        case version, iconID, fileSharing, proMotion, gameMode, liquidGlassOff, keepURLSchemes, notifications, certificateID, tweaks
     }
 
     /// Every key optional, so options remembered by an older build still decode.
@@ -125,6 +137,7 @@ public struct SignOptions: Codable, Hashable, Sendable {
         keepURLSchemes = try container.decodeIfPresent(Bool.self, forKey: .keepURLSchemes) ?? true
         notifications = try container.decodeIfPresent(Bool.self, forKey: .notifications) ?? true
         certificateID = try container.decodeIfPresent(String.self, forKey: .certificateID)
+        tweaks = try container.decodeIfPresent([AddedTweak].self, forKey: .tweaks) ?? []
     }
 
     /// Anything the user changed (the hash is per Get and doesn't count).

@@ -116,8 +116,9 @@ enum TweakFixer {
 
     // MARK: - Run
 
-    /// `mentions` looks for names in a file. Burrow needs that, because its files aren't really there.
-    static func run(app: URL, remove: [String], elleKit: URL? = nil,
+    /// `mentions` looks for names in a file. Burrow needs that, because its files aren't really there. `yours` are the
+    /// libraries that come from someone's own tweaks.
+    static func run(app: URL, remove: [String], elleKit: URL? = nil, yours: Set<String> = [],
                     mentions: (URL, [String]) throws -> Bool = TweakFixer.mentions) throws -> Report {
         var report = Report()
         let removed = { (rel: String) in remove.contains { rel == $0 || rel.hasPrefix($0 + "/") } }
@@ -242,6 +243,7 @@ enum TweakFixer {
                     if let hit { walk(hit, stack) }
                     else if path.hasPrefix("@rpath/libswift") { continue }   // the OS's Swift runtime (/usr/lib/swift)
                     else if isSubstrate(path), isMainScope(rel) { substrate.append((rel, path, weak, stack.contains("Frameworks"))) }
+                    else if !weak, yours.contains(rel) { missing.append((rel, path)) }
                     else if !weak { report.log.append("Tweak check: \(rel) loads \(path), which FastSign can't find in the app.") }
                 }
             }
@@ -255,6 +257,11 @@ enum TweakFixer {
             let lib = ((first.path as NSString).lastPathComponent as NSString).deletingPathExtension
             let loader = ((first.loader as NSString).lastPathComponent as NSString).deletingPathExtension
             let who = first.loader == exe ? "This app" : loader
+            if yours.contains(first.loader) {
+                throw InstallFailure(title: "\(loader) needs another file",
+                                     reason: "It needs \(lib), which isn't in the app, so the app would close as soon as it opens. Add \(lib) in Customise too, or turn \(loader) off.",
+                                     action: "Customise", log: missing.map { "\($0.loader) -> \($0.path)" }.joined(separator: "; "))
+            }
             throw InstallFailure(title: "This app needs a jailbreak",
                                  reason: "\(who) needs \(lib), which only exists on jailbroken devices and isn't inside this IPA, so the app would close as soon as it opens.",
                                  action: "Choose another file",

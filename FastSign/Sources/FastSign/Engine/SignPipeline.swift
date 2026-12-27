@@ -16,6 +16,8 @@ enum SignPipeline {
         var checkScheme: String?
         /// The picked icon's CustomIcon folder, nil = the app's own.
         var icon: URL? = nil
+        /// Someone's own tweaks to put in.
+        var tweaks: [TweakPackage.Source] = []
         /// App Groups already handed out on this device; the plan adds this app's.
         var groupLedger = AppGroupLedger()
         /// Set when we're signing a newer FastSign. nil for every other app.
@@ -325,8 +327,14 @@ enum SignPipeline {
             throw fail("Couldn't prepare the app", "\(error.reason): \(error.file).", "Try Again", error.description)
         }
         steps.mark("plists")
-        // Tweak load paths, arm64e.old and missing jailbreak libraries, before anything is signed.
-        let tweaks = try TweakFixer.run(app: app, remove: plan.remove, elleKit: input.elleKit, mentions: mentions)
+        // Your tweaks, then tweak load paths, arm64e.old and missing jailbreak libraries, before anything is signed.
+        let added = try input.selfUpdate == nil ? TweakPackage.add(input.tweaks, to: app) : TweakPackage.Added()
+        added.log.forEach(log)
+        let yours = Set(added.files.map { app.appendingPathComponent($0).path })
+        let tweaks = try TweakFixer.run(app: app, remove: plan.remove, elleKit: input.elleKit, yours: added.files) { url, names in
+            // Burrow only knows the files from the IPA.
+            try yours.contains(url.path) ? TweakFixer.mentions(url, names) : mentions(url, names)
+        }
         tweaks.log.forEach(log)
         notes += tweaks.notes
         var entitlements: [String: Data] = [:]

@@ -16,6 +16,8 @@ struct CustomiseDraft: Equatable {
     private var untouched: Untouched
     /// Icons picked while this editor is open. Whichever isn't saved in the end is deleted.
     var pickedIcons: [String] = []
+    /// The same for tweaks.
+    var pickedTweaks: [String] = []
     /// A picked image is still being read. Saving now would keep the old icon.
     var savingIcon = false
 
@@ -57,6 +59,7 @@ struct CustomiseDraft: Equatable {
         follow(\.keepURLSchemes)
         follow(\.notifications)
         follow(\.certificateID)
+        follow(\.tweaks)
         untouched = start
     }
 

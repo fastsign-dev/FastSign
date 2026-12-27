@@ -43,9 +43,10 @@ extension AppModel {
         saved.expectedSHA256 = nil
         saved.replacingCertificateApp = false
         let key = installedID.lowercased()
-        let oldIcon = prefs.options[key]?.iconID
+        let old = prefs.options[key]
         updatePrefs { $0.options[key] = saved.isCustomised ? saved : nil }
-        if let oldIcon, oldIcon != saved.iconID { deleteIconIfUnused(oldIcon) }
+        if let icon = old?.iconID, icon != saved.iconID { deleteIconIfUnused(icon) }
+        for tweak in old?.tweaks ?? [] where !saved.tweaks.contains(where: { $0.id == tweak.id }) { deleteTweakIfUnused(tweak.id) }
     }
 
     /// Reset to Original: the app installs as it came on the next Get.
@@ -53,8 +54,11 @@ extension AppModel {
         saveCustomisation(SignOptions(), for: originalID)
     }
 
-    /// The editor closed: icons picked there and saved nowhere go.
-    func discardIcons(_ draft: CustomiseDraft) { draft.pickedIcons.forEach(discardIcon) }
+    /// The editor closed: icons and tweaks picked there and saved nowhere go.
+    func discardPicked(_ draft: CustomiseDraft) {
+        draft.pickedIcons.forEach(discardIcon)
+        draft.pickedTweaks.forEach(deleteTweakIfUnused)
+    }
 
     func discardIcon(_ id: String) { deleteIconIfUnused(id) }
 
@@ -65,6 +69,29 @@ extension AppModel {
         if lensFixture { return }
         #endif
         try? FileManager.default.removeItem(at: CustomIcon.folder(id))
+    }
+
+    private var usedTweaks: Set<String> {
+        Set((Array(prefs.options.values) + library.compactMap(\.options)).flatMap { $0.tweaks.map(\.id) })
+    }
+
+    private func deleteTweakIfUnused(_ id: String) {
+        guard !usedTweaks.contains(id) else { return }
+        #if DEBUG
+        if lensFixture { return }
+        #endif
+        try? FileManager.default.removeItem(at: TweakPackage.folder(id))
+    }
+
+    /// At launch: tweaks no app has any more. An installed app keeps its old ones until it's installed again, and nobody
+    /// is there to delete them then.
+    func deleteOldTweaks() {
+        let used = usedTweaks
+        Task.detached(priority: .utility) {
+            for id in (try? FileManager.default.contentsOfDirectory(atPath: TweakPackage.root.path)) ?? [] where !used.contains(id) {
+                try? FileManager.default.removeItem(at: TweakPackage.folder(id))
+            }
+        }
     }
 
     // MARK: Install a Copy
@@ -136,7 +163,7 @@ extension AppModel {
         settle(&draft)
         let options = draft.signOptions()
         saveCustomisation(options, for: draft.isCopy ? draft.bundleID.trimmed : draft.originalID)
-        discardIcons(draft)
+        discardPicked(draft)
         return options
     }
 

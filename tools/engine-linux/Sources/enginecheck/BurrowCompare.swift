@@ -5,8 +5,8 @@ import Foundation
 // Signs every IPA with Burrow and with zsign, and compares every byte. If one refuses an app, the other should too.
 // Needs the frozen clock from tools/corpus-check/fixtime, or the times in the signature are different.
 //
-// OPTIONS, with commas: a number for random Customise options, "plain", "ellekit=PATH", or "ahead" (sign ahead, then
-// again).
+// OPTIONS, with commas: a number for random Customise options, "plain", "ellekit=PATH", "tweak=PATH" (a .dylib or
+// .deb), or "ahead" (sign ahead, then again).
 
 struct Seeded: RandomNumberGenerator {
     var state: UInt64
@@ -87,6 +87,11 @@ func runBurrowCompare(_ args: [String]) throws -> Int32 {
         input.ipa = ipa
         for word in words {
             if let seed = UInt64(word) { (input.options, input.icon) = randomOptions(seed, ipa: ipa, icons: icons) }
+            if word.hasPrefix("tweak=") {
+                let file = URL(fileURLWithPath: String(word.dropFirst(6))), folder = work.appendingPathComponent("tweak-" + file.lastPathComponent)
+                if !fm.fileExists(atPath: folder.path) { _ = try TweakPackage.save(file, to: folder) }
+                input.tweaks.append(.init(name: file.lastPathComponent, folder: folder))
+            }
             if word.hasPrefix("ellekit=") { input.elleKit = URL(fileURLWithPath: String(word.dropFirst(8))) }
         }
         func attempt(_ burrow: Bool) -> (Result<SignPipeline.Output, InstallFailure>, [String], URL) {
@@ -294,6 +299,9 @@ func runBurrowDesk(_ args: [String]) throws -> Int32 {
     expect(fresh.log.filter { !$0.hasPrefix("Burrow:") } == first.log.filter { !$0.hasPrefix("Burrow:") }, "the log says the same either way")
 
     // Anything that goes into the app makes it another app.
+    let library = work.appendingPathComponent("Desk.dylib"), tweak = work.appendingPathComponent("desk-tweak")
+    try Data(synthMachO(filetype: MachOEdit.MH_DYLIB)).write(to: library)
+    _ = try TweakPackage.save(library, to: tweak)
     let changes: [(String, (inout SignPipeline.Input) -> Void)] = [
         ("name", { $0.options.displayName = "Other" }), ("bundle ID", { $0.options.bundleID = "com.example.desk" }),
         ("second copy", { $0.options.secondCopy = true }), ("version", { $0.options.version = "7.7" }),
@@ -301,6 +309,7 @@ func runBurrowDesk(_ args: [String]) throws -> Int32 {
         ("check scheme", { $0.checkScheme = "fsck08" }), ("no check scheme", { $0.checkScheme = nil }),
         ("App Group ledger", { $0.groupLedger.teams = ["T": ["a": ["b": "c"]]] }),
         ("ElleKit", { $0.elleKit = URL(fileURLWithPath: "/nowhere") }),
+        ("tweak", { $0.tweaks = [.init(name: "Desk", folder: tweak)] }),
     ]
     for (name, change) in changes {
         BurrowDesk.shared.signAhead(base)

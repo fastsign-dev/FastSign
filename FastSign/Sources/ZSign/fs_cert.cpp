@@ -1,4 +1,5 @@
-// Reads certificates and profiles. See include/fs_cert.h. Only uses OpenSSL and zlib, nothing from zsign.
+// Reads certificates and profiles. See include/fs_cert.h. Only uses OpenSSL, zlib and the system's
+// liblzma, nothing from zsign.
 
 #include "fs_cert.h"
 
@@ -11,8 +12,12 @@
 #include <openssl/provider.h>
 #include <openssl/x509.h>
 #include <openssl/x509_vfy.h>
+#include <dlfcn.h>
 #include <zlib.h>
 
+#include <algorithm>
+#include <climits>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -537,6 +542,86 @@ extern "C" long fs_inflate_raw(const void* in, size_t in_len, void* out, size_t 
     inflateEnd(&z);
     if (r != Z_STREAM_END) return -1;
     return n;
+}
+
+// iOS has liblzma, but the SDK has no header for it. This is lzma_stream from lzma/base.h, which never changes.
+struct LzmaStream {
+    const uint8_t* next_in; size_t avail_in; uint64_t total_in;
+    uint8_t* next_out; size_t avail_out; uint64_t total_out;
+    const void* allocator; void* internal; void* reserved[4];
+    uint64_t seek_pos; uint64_t reserved_int[1]; size_t reserved_size[2]; int reserved_enum[2];
+};
+
+// Runs `step` until it says it's done, with a buffer that grows up to `max`. `step` returns 1 for more, 0 for done and
+// -1 for broken.
+template <class Step> static void* unpackAll(size_t in_len, size_t max, size_t* out_len, Step step)
+{
+    size_t room = std::min(max, std::max((size_t)1 << 16, in_len * 4)), have = 0;
+    uint8_t* out = (uint8_t*)malloc(room ? room : 1);
+    while (out) {
+        size_t wrote = 0;
+        const int state = step(out + have, room - have, &wrote);
+        have += wrote;
+        if (state == 0) { *out_len = have; return out; }
+        // Not done, and it had room left: the file ends too early.
+        if (state < 0 || have < room || room >= max) break;
+        room = std::min(max, room * 2);
+        uint8_t* more = (uint8_t*)realloc(out, room);
+        if (!more) break;
+        out = more;
+    }
+    free(out);
+    return nullptr;
+}
+
+extern "C" void* fs_unpack(const void* in, size_t in_len, size_t max, size_t* out_len)
+{
+    const uint8_t* head = (const uint8_t*)in;
+    *out_len = 0;
+    if (in_len < 6 || in_len > UINT_MAX) return nullptr;
+    if (head[0] == 0x1f && head[1] == 0x8b) {
+        z_stream z;
+        memset(&z, 0, sizeof(z));
+        if (inflateInit2(&z, MAX_WBITS + 16) != Z_OK) return nullptr;
+        z.next_in = (Bytef*)in;
+        z.avail_in = (uInt)in_len;
+        void* out = unpackAll(in_len, max, out_len, [&](uint8_t* to, size_t room, size_t* wrote) {
+            const uInt n = (uInt)std::min(room, (size_t)1 << 30);
+            z.next_out = to;
+            z.avail_out = n;
+            const int r = inflate(&z, Z_NO_FLUSH);
+            *wrote = n - z.avail_out;
+            return r == Z_STREAM_END ? 0 : r == Z_OK || r == Z_BUF_ERROR ? 1 : -1;
+        });
+        inflateEnd(&z);
+        return out;
+    }
+    const bool xz = !memcmp(head, "\xfd" "7zXZ", 6);
+    if (!xz && head[0] != 0x5d) return nullptr;
+#ifdef __APPLE__
+    void* library = dlopen("/usr/lib/liblzma.5.dylib", RTLD_LAZY);
+#else
+    void* library = dlopen("liblzma.so.5", RTLD_LAZY);
+#endif
+    if (!library) return nullptr;
+    auto start = (int (*)(LzmaStream*, uint64_t, uint32_t))dlsym(library, "lzma_auto_decoder");
+    auto code = (int (*)(LzmaStream*, int))dlsym(library, "lzma_code");
+    auto end = (void (*)(LzmaStream*))dlsym(library, "lzma_end");
+    if (!start || !code || !end) return nullptr;
+    LzmaStream z;
+    memset(&z, 0, sizeof(z));
+    if (start(&z, 256ull << 20, 0) != 0) return nullptr;
+    z.next_in = head;
+    z.avail_in = in_len;
+    void* out = unpackAll(in_len, max, out_len, [&](uint8_t* to, size_t room, size_t* wrote) {
+        z.next_out = to;
+        z.avail_out = room;
+        const int r = code(&z, 3 /* LZMA_FINISH */);
+        *wrote = room - z.avail_out;
+        return r == 1 /* LZMA_STREAM_END */ ? 0 : r == 0 ? 1 : -1;
+    });
+    end(&z);
+    return out;
 }
 
 extern "C" uint32_t fs_crc32(const void* data, size_t len)

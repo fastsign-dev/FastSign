@@ -125,6 +125,7 @@ final class AppModel {
         library = Disk.loadList(InstalledApp.self, "library.json") ?? []
         indexLibrary()
         engine.keepImports(keptImportFolders)
+        deleteOldTweaks()
         LibrarySpotlight.index(library)
         refreshEngine()
         noteSelfSigner()

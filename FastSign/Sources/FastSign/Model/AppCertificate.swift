@@ -28,6 +28,9 @@ extension AppModel {
         var remembered = remembered, signed = signed
         remembered.certificateID = nil
         signed.certificateID = nil
+        // One that's off isn't in the app either way.
+        remembered.tweaks.removeAll { !$0.on }
+        signed.tweaks.removeAll { !$0.on }
         return remembered != signed
     }
 

@@ -57,6 +57,9 @@ int fs_cms_verify(const void *der, size_t len, const char *extra_root_pem);
 /// Raw DEFLATE (zip method 8) into exactly out_len bytes. Returns bytes written, or -1.
 long fs_inflate_raw(const void *in, size_t in_len, void *out, size_t out_len);
 uint32_t fs_crc32(const void *data, size_t len);
+/// Unpacks a whole .gz, .xz or .lzma, the kinds a .deb has inside. NULL if it's broken, another kind, or more than `max`
+/// bytes. Free with zs_free.
+void *fs_unpack(const void *in, size_t in_len, size_t max, size_t *out_len);
 
 /// Decrypts `iv(12) || ciphertext || tag(16)` with AES-128-GCM. out needs len - 28 bytes. Returns how many it wrote, or
 /// -1.

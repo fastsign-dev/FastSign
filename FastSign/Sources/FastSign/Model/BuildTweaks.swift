@@ -11,7 +11,11 @@ struct BuildTweaks: Hashable {
 
     init(_ build: CatalogueBuild) {
         let facts = build.facts
-        let resolved = TweakLibrary.resolve(tweaks: facts?.tweaks, injected: facts?.injected, tweakIds: facts?.tweakIds)
+        self.init(tweaks: facts?.tweaks, injected: facts?.injected, ids: facts?.tweakIds)
+    }
+
+    init(tweaks: [String]? = nil, injected: [String]?, ids: [String: String]? = nil) {
+        let resolved = TweakLibrary.resolve(tweaks: tweaks, injected: injected, tweakIds: ids)
         shown = resolved.shown
         fixes = resolved.fixes
         premium = resolved.premium

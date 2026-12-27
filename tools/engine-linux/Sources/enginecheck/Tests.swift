@@ -378,6 +378,7 @@ func runTests(work: URL) throws -> Int32 {
     try runInstallTests(t, work: work)
     try runAttemptTests(t, work: work)  // AttemptTests.swift
     try runHardenTests(t, work: work)   // HardenTests.swift
+    try runTweakTests(t, work: work)    // TweakTests.swift
     try runStorageTests(t, work: work)  // StorageTests.swift
     runDownloadCheckTests(t)            // StorageTests.swift
     try runDeviceFitTests(t, work: work) // DeviceFitTests.swift

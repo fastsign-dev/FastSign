@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Customise. The app page turns into this. Basics is what most people come for: the icon, the name, the bundle ID and
-/// Duplicate. The rest is in Settings. Get stays where it was.
+/// Duplicate. Then Tweaks, and the rest is in Settings. Get stays where it was.
 struct CustomiseEditor: View {
     @Environment(AppModel.self) private var model
     @Environment(\.pageLayout) private var layout
@@ -15,6 +15,9 @@ struct CustomiseEditor: View {
     /// An imported app's own icon, read from its IPA (no URL to load).
     var iconData: Data? = nil
     let extensions: [String]
+    /// The tweaks the app came with, and every library.
+    let inside: BuildTweaks
+    let insideFiles: [String]
     let tint: Color
     /// The certificate ID the app page would offer for this build, nil when it wouldn't.
     let suggestion: CertificateIDChoice?
@@ -36,7 +39,7 @@ struct CustomiseEditor: View {
 
     enum Field: Hashable { case name, bundleID, version }
     enum Tab: String, CaseIterable {
-        case basics = "Basics", settings = "Settings"
+        case basics = "Basics", tweaks = "Tweaks", settings = "Settings"
     }
 
     private let inset = ConfigurePrint.inset
@@ -59,6 +62,8 @@ struct CustomiseEditor: View {
                         .padding(.top, 16)
                     duplicate
                         .padding(.top, 16)
+                case .tweaks:
+                    CustomiseTweaks(draft: $draft, inside: inside, insideFiles: insideFiles, tint: tint)
                 case .settings:
                     settings
                     extensionsSection
@@ -133,6 +138,7 @@ struct CustomiseEditor: View {
     private var lensTab: Tab? {
         switch UserDefaults.standard.string(forKey: "FSLens") {
         case "customise-more", "customise-notifs-off", "customise-settings": .settings
+        case "customise-tweaks": .tweaks
         default: nil
         }
     }
@@ -674,7 +680,7 @@ private struct HomePreview: View {
 }
 
 /// A row's inset and height inside a card.
-private struct RowFrame: ViewModifier {
+struct RowFrame: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, ConfigurePrint.inset)
@@ -683,7 +689,7 @@ private struct RowFrame: ViewModifier {
     }
 }
 
-private struct SwitchRow: ViewModifier {
+struct SwitchRow: ViewModifier {
     func body(content: Content) -> some View {
         content
             // The app's tint is white in dark mode, and then so is the switch. Knob and all.
