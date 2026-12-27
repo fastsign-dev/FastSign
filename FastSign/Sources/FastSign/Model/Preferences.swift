@@ -9,6 +9,7 @@ struct Preferences: Codable, Sendable {
     var heroStyle: HeroStyle = .stack               // the app page hero's icon treatment
     var accent: Accent = .lime                      // the colour Theme.lime stands for: Get, progress, ticks
     var startPage: DiscoverSide = .fastSign         // the half Discover opens on, and the word named first
+    var showsApps = true                            // every app on the Library page, or one line that opens them
 
     enum InstallStyle: String, Codable, CaseIterable, Sendable {
         case fullColour, ring
@@ -56,6 +57,7 @@ struct Preferences: Codable, Sendable {
         installStyle = (try? container.decodeIfPresent(InstallStyle.self, forKey: .installStyle)) ?? .fullColour
         heroStyle = (try? container.decodeIfPresent(HeroStyle.self, forKey: .heroStyle)) ?? .stack
         accent = (try? container.decodeIfPresent(Accent.self, forKey: .accent)) ?? .lime
+        showsApps = (try? container.decodeIfPresent(Bool.self, forKey: .showsApps)) ?? true
         startPage = (try? container.decodeIfPresent(DiscoverSide.self, forKey: .startPage)) ?? .fastSign
     }
 

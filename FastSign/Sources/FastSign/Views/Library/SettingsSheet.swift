@@ -26,6 +26,19 @@ struct SettingsSheet: View {
                     AccentPicker(selection: model.prefs.accent) { accent in model.updatePrefs { $0.accent = accent } }
                         .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
                 }
+                Section("Library") {
+                    Toggle(isOn: Binding(get: { model.prefs.showsApps }, set: { on in model.updatePrefs { $0.showsApps = on } })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Show your apps")
+                            Text("Off puts them behind one line you can tap.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(.green)
+                    .padding(.vertical, 4)
+                }
                 Section("Signing") { FasterSigningToggle().padding(.vertical, 4) }
                 if model.selfUpdate.state != .unconfigured { updateSection }
                 Section {

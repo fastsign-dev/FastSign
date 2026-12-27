@@ -141,7 +141,7 @@ struct LibraryView: View {
         return model.reinstallOffer() != nil
     }
 
-    /// Reinstall all if it makes sense, then what needs doing, then the one line for the rest. `margin` is 0 in the
+    /// Reinstall all if it makes sense, then what needs doing, then the rest: every app, or one line. `margin` is 0 in the
     /// right column on iPad.
     @ViewBuilder private func apps(margin: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: Theme.groupGap) {
@@ -169,8 +169,19 @@ struct LibraryView: View {
                             .padding(.horizontal, margin)
                     }
                 }
-                LibrarySummary(triage: triage)
-                    .padding(.horizontal, margin)
+                if !model.prefs.showsApps {
+                    LibrarySummary(triage: triage)
+                        .padding(.horizontal, margin)
+                } else {
+                    let rest = (triage.groups.flatMap(\.apps) + triage.gone).byName
+                    if !rest.isEmpty {
+                        VStack(alignment: .leading, spacing: 16) {
+                            SectionHeader(title: "Your apps")
+                            LibraryAppList(apps: rest)
+                                .padding(.horizontal, margin)
+                        }
+                    }
+                }
             }
         }
         .animation(Theme.smooth, value: model.reinstallRun == nil)

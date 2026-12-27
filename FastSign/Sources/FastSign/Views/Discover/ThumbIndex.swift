@@ -474,7 +474,7 @@ private struct SideSwipe: ViewModifier {
 }
 
 @available(iOS 18, *)
-private struct HorizontalPan: UIGestureRecognizerRepresentable {
+struct HorizontalPan: UIGestureRecognizerRepresentable {
     let changed: (CGFloat) -> Void
     let ended: (CGFloat, CGFloat) -> Void
 

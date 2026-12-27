@@ -78,6 +78,7 @@ extension AppModel {
             break   // apps-empty
         }
         applyLibraryFixture(certificates: certs, active: main, library: apps)
+        installedBundles = Set(apps.map(\.installedBundleID))
     }
 
     /// Real catalogue apps with clean names and Apple's artwork, the familiar ones first.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The line that says how your apps are doing, and Reinstall all.
+// The line that says how your apps are doing, for when they aren't on the page, and Reinstall all.
 
 enum LibraryRoute: Hashable {
     case manage
@@ -235,22 +235,25 @@ struct ReinstallProgressCard: View {
 
 // MARK: - Manage
 
+extension [InstalledApp] {
+    /// A to Z, and the newest first if two have the same name.
+    var byName: [InstalledApp] {
+        sorted { a, b in
+            let order = a.name.localizedStandardCompare(b.name)
+            return order != .orderedSame ? order == .orderedAscending : a.installedAt > b.installedAt
+        }
+    }
+}
+
 /// Every app you've installed. Swipe or hold to reinstall or remove one.
 struct LibraryManageView: View {
     @Environment(AppModel.self) private var model
     @ViewState private var confirmRemove: InstalledApp?
 
-    private var apps: [InstalledApp] {
-        model.library.sorted { a, b in
-            let order = a.name.localizedStandardCompare(b.name)
-            return order != .orderedSame ? order == .orderedAscending : a.installedAt > b.installedAt
-        }
-    }
-
     var body: some View {
         List {
             Section {
-                ForEach(apps) { app in
+                ForEach(model.library.byName) { app in
                     ManageRow(app: app, confirmRemove: $confirmRemove)
                         .listRowBackground(Theme.card)
                 }
@@ -273,30 +276,12 @@ struct LibraryManageView: View {
 
 private struct ManageRow: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     let app: InstalledApp
     @Binding var confirmRemove: InstalledApp?
 
     var body: some View {
-        let signer = model.signer(for: app)
-        let here = model.isInstalled(record: app)
         NavigationLink(value: AppRoute(record: app, in: model.catalogue)) {
-            HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
-                AppIcon(url: app.iconURL, data: app.iconPNG, size: 44)
-                    .opacity(signer.state().isDead || !here ? 0.45 : 1)
-                    .overlay { progress }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(app.name).font(.body.weight(.semibold)).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-                    versionLine
-                    if here {
-                        signerLine(signer)
-                    } else {
-                        Text("Not on this \(Device.name)").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .padding(.vertical, 4)
-            .frame(minHeight: 44)
+            LibraryRowFace(app: app).padding(.vertical, 4)
         }
         .swipeActions(edge: .trailing) {
             Button("Remove", systemImage: "minus.circle") { confirmRemove = app }
@@ -313,46 +298,6 @@ private struct ManageRow: View {
         .removeFromLibraryDialog($confirmRemove, shows: confirmRemove?.id == app.id)
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: "Remove from Library") { confirmRemove = app }
-    }
-
-    /// "Taurus 21.38.2": the build line in SF, the version in Mono.
-    private var versionLine: some View {
-        let version = Text(app.version).font(Mono.font(.subheadline))
-        let line = app.variant.flatMap { $0.isEmpty ? nil : $0 }
-        return (line.map { Text("\($0) \(version)") } ?? version)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
-    }
-
-    /// "Alex Morgan, until 15 Jul 2027", or when it stopped opening.
-    private func signerLine(_ signer: AppSigner) -> some View {
-        let who = signer.holder ?? "Unknown certificate"
-        let text: Text
-        switch signer.state() {
-        case .revoked: text = Text("\(who), revoked")
-        case .ended(let on): text = Text("\(who), ended \(Pass.shortDate(on))")
-        default:
-            if let end = signer.expires {
-                text = Text("\(who), until \(Pass.date(end))")
-            } else {
-                text = Text(who)
-            }
-        }
-        return text
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    @ViewBuilder private var progress: some View {
-        if let session = model.session(for: app.originalBundleID), session.isRunning {
-            ZStack {
-                Squircle().fill(.black.opacity(0.45))
-                LiveRing(session: session, size: 22, lineWidth: 2.5)
-            }
-            .accessibilityHidden(true)
-        }
     }
 }
 
