@@ -173,13 +173,30 @@ final class FieldArt: @unchecked Sendable {
             guard let pixels = small.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
             var seed: UInt64 = 7
             func random() -> Double { seed = seed &* 16807 % 2_147_483_647; return Double(seed) / 2_147_483_647 }
+            // The biggest dot that fits in the shape here, 1 being as far as its neighbours. Only matters at the corners.
+            func room(_ x: CGFloat, _ y: CGFloat) -> CGFloat {
+                func fits(_ size: CGFloat) -> Bool {      // its outer corner is the first to stick out
+                    let half = size * side / CGFloat(n) / 2
+                    return shape.contains(CGPoint(x: abs(x) + half, y: abs(y) + half))
+                }
+                var small: CGFloat = 0, big: CGFloat = 0.98      // 1 would touch the straight sides
+                if fits(big) { return 1 }
+                for _ in 0..<6 {
+                    let middle = (small + big) / 2
+                    if fits(middle) { small = middle } else { big = middle }
+                }
+                return small
+            }
             var found: [(cell: FieldCell, turn: Double, place: Int)] = []
             for j in 0..<n {
                 for i in 0..<n {
                     let x = (CGFloat(i) + 0.5) / CGFloat(n), y = (CGFloat(j) + 0.5) / CGFloat(n)
-                    guard shape.contains(CGPoint(x: (x - 0.5) * side, y: (y - 0.5) * side)) else { continue }
+                    let middle = CGPoint(x: (x - 0.5) * side, y: (y - 0.5) * side)
+                    guard shape.contains(middle) else { continue }
                     let colours = FieldArt.colours(of: pixels + j * small.bytesPerRow + i * 4)
-                    let cell = FieldCell(at: .init(Float(x), Float(y), 0, 0), top: colours.top, loose: colours.loose)
+                    // A bit less than what fits, or it's on top of the glass's bright edge.
+                    let most = max(0, room(middle.x, middle.y) - 0.25)
+                    let cell = FieldCell(at: .init(Float(x), Float(y), 0, Float(most)), top: colours.top, loose: colours.loose)
                     found.append((cell, Double(j) + Double(x) + random() * 1.6, j * n + i))
                 }
             }

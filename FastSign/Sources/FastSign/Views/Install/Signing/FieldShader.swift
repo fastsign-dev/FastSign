@@ -16,7 +16,7 @@ enum FieldShader {
         float4 rim;      // progress, opacity, length of the arc in sides, 1 when failed
         float4 show;     // opacity of the solid icon and of the points
     };
-    struct Cell { float4 at; uint top; uint loose; uint pad0; uint pad1; };   // at: u, v, turn in the download
+    struct Cell { float4 at; uint top; uint loose; uint pad0; uint pad1; };   // at: u, v, turn in the download, biggest it can be while it's loose
 
     constant float2x2 plane = float2x2(float2(1.08, -0.28), float2(0.49, 0.67));
     constant float det = 1.08 * 0.67 + 0.28 * 0.49;
@@ -32,7 +32,7 @@ enum FieldShader {
 
     // How one column of points stands while the wave goes through it.
     struct Column { float height, size, depth, shine, shade; };
-    static Column column(float x, constant Uniforms &u) {
+    static Column column(float x, float most, constant Uniforms &u) {
         float k = u.place.z / 118, a = saturate((u.wave.x - x) / waveWidth), e = a * a * (3 - 2 * a);
         float crest = sin(M_PI_F * saturate((a - 0.4) / 0.6));
         Column c;
@@ -43,7 +43,7 @@ enum FieldShader {
             float lap = 0.5 + 0.5 * sin(ahead * 34 - u.view.w * 3.4);
             c.height += u.wave.z * k * 2.6 * lap * exp(-abs(ahead + 0.06) * 7);
         }
-        c.size = mix(dotSize, 1.05, saturate(a * 1.6));
+        c.size = mix(min(dotSize, most), 1.05, saturate(a * 1.6));
         c.depth = 9 * k * e;
         float s = sin(M_PI_F * saturate((a - 0.25) / 0.75));
         c.shine = s > 0.05 ? s * 0.2 : 0;
@@ -66,9 +66,9 @@ enum FieldShader {
         float size, height = 0, alpha = 1;
         float3 colour;
         float here = saturate((u.fill.x - c.at.z) / u.fill.y);
-        Column w = column(c.at.x, u);
+        Column w = column(c.at.x, c.at.w, u);
         if (c.at.x >= u.wave.x) {
-            size = mix(pipSize, dotSize, here);
+            size = min(mix(pipSize, dotSize, here), c.at.w);
             colour = mix(float3(1), loose, here);
             alpha = mix(0.34, 1.0, here);
             height = w.height * here;
@@ -94,7 +94,7 @@ enum FieldShader {
         out.position = float4(2, 2, 0, 1);
         out.colour = float4(0);
         if (c.at.x < u.wave.y || c.at.x >= u.wave.x) return out;
-        Column w = column(c.at.x, u);
+        Column w = column(c.at.x, c.at.w, u);
         if (w.depth < 0.8) return out;
         float side = u.place.z;
         float2 p = (c.at.xy - 0.5) * side + (corner(vid) - 0.5) * side / u.place.w * w.size;
