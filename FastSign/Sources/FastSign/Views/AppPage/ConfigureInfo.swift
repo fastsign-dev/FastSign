@@ -103,10 +103,7 @@ struct ConfigureInfo: View {
                     ForEach(shown) { wideTweak($0) }
                 }
             } else {
-                LazyVGrid(columns: [
-                    GridItem(.flexible(), spacing: 10, alignment: .topLeading),
-                    GridItem(.flexible(), spacing: 10, alignment: .topLeading),
-                ], spacing: 10) {
+                EqualTiles(spacing: 10) {
                     ForEach(shown) { tweakTile($0) }
                 }
             }
@@ -155,7 +152,7 @@ struct ConfigureInfo: View {
             .padding(.top, 12)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 124, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
         .infoSurface(shape, tint: tint, strength: 0.13)
         .contentShape(shape)
         .accessibilityElement(children: .combine)
@@ -300,5 +297,32 @@ struct InfoSurface<S: InsettableShape>: ViewModifier {
 extension View {
     func infoSurface(_ shape: some InsettableShape, tint: Color, strength: Double) -> some View {
         modifier(InfoSurface(shape: shape, tint: tint, strength: strength))
+    }
+}
+
+/// Two columns of tiles, all as tall as the tallest one. A grid only evens out each row, if that, and plenty of tweaks
+/// have no description.
+private struct EqualTiles: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let rows = CGFloat((subviews.count + 1) / 2)
+        return CGSize(width: width, height: rows * tile(width, subviews).height + max(0, rows - 1) * spacing)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
+        let size = tile(bounds.width, subviews)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(at: CGPoint(x: bounds.minX + CGFloat(index % 2) * (size.width + spacing),
+                                      y: bounds.minY + CGFloat(index / 2) * (size.height + spacing)),
+                          proposal: ProposedViewSize(size))
+        }
+    }
+
+    private func tile(_ width: CGFloat, _ subviews: Subviews) -> CGSize {
+        let column = max(0, (width - spacing) / 2)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+        return CGSize(width: column, height: heights.max() ?? 0)
     }
 }
