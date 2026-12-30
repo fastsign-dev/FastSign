@@ -119,11 +119,7 @@ struct LibraryAppMenu: View {
             Button("Reinstall", systemImage: "arrow.clockwise") { model.reinstall(app) }
                 .disabled(model.isBusy)
         }
-        if model.hidesUpdates(app) {
-            Button("Show Updates", systemImage: "bell") { withAnimation(Theme.smooth) { model.hideUpdates(app, false) } }
-        } else if model.update(for: app) != nil {
-            Button("Hide Updates", systemImage: "bell.slash") { withAnimation(Theme.smooth) { model.hideUpdates(app, true) } }
-        }
+        HideUpdatesButton(app: app)
         if model.catalogue.group(for: app) != nil {
             Button("Show in Discover", systemImage: "square.grid.2x2") { model.showInBrowse(app) }
         }
@@ -140,5 +136,19 @@ private struct TileRemoveDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.removeFromLibraryDialog($confirmForget, shows: layout.regular && confirmForget?.id == app.id)
+    }
+}
+
+/// For when you hold an app in Library, and in the menu on its page. Only there with an update to hide, or a hidden one.
+struct HideUpdatesButton: View {
+    let app: InstalledApp
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.hidesUpdates(app) {
+            Button("Show Updates", systemImage: "bell") { withAnimation(Theme.smooth) { model.hideUpdates(app, false) } }
+        } else if model.update(for: app) != nil {
+            Button("Hide Updates", systemImage: "bell.slash") { withAnimation(Theme.smooth) { model.hideUpdates(app, true) } }
+        }
     }
 }

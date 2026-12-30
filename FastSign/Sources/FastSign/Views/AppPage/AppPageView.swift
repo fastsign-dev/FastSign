@@ -136,6 +136,9 @@ struct AppPageView: View {
             if let url = build.appURL {
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
             }
+            if let app = model.record(for: build), model.isInstalled(record: app) {
+                HideUpdatesButton(app: app)
+            }
             if model.isCustomised(build.bundleID) {
                 Divider()
                 Button("Reset to Original", systemImage: "arrow.uturn.backward") {
