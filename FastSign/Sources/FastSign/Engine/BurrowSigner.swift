@@ -14,7 +14,8 @@ import Darwin
 /// finished app doesn't pass its check, iOS never gets all of it.
 enum BurrowSigner {
     /// Settings, Faster signing. On unless someone turned it off. No value means they never touched it.
-    static let defaultsKey = "dev.fastsign.fasterSigning"
+    /// Not "dev.fastsign.fasterSigning": that one says off for people who never chose it, from when it had to be turned on.
+    static let defaultsKey = "dev.fastsign.fasterSigning.on"
     static var enabled: Bool { enabled(in: .standard) }
     static func enabled(in defaults: UserDefaults) -> Bool {
         defaults.object(forKey: defaultsKey) == nil || defaults.bool(forKey: defaultsKey)
