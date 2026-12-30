@@ -194,8 +194,7 @@ struct AppPageView: View {
         // Don't use Binding($draft) here. The editor is still on screen while it fades out, but the draft's already
         // gone, and that crashes.
         let binding = Binding(get: { draft ?? current }, set: { if draft != nil { draft = $0 } })
-        // An imported app comes without a list of tweaks, so go by the libraries it loads. A framework may be anything.
-        let files = imported?.inspection.injectedLibraries ?? build.facts?.injected ?? []
+        let files = build.facts?.injected ?? []
         return CustomiseEditor(draft: binding, build: build, iconURL: group.iconURL ?? build.iconURL, iconData: iconPNG,
                                extensions: (imported?.inspection ?? build.inspection)?.extensions ?? [],
                                inside: imported == nil ? BuildTweaks(build) : BuildTweaks(tweaks: files.filter { $0.hasSuffix(".dylib") }, injected: files), insideFiles: files,

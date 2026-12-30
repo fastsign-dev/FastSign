@@ -10,11 +10,15 @@ struct ImportedApp: Hashable {
     init(local: URL, inspection: AppInspection) {
         self.local = local
         self.inspection = inspection
+        // Nobody listed its tweaks, so go by the libraries it loads. A framework may be anything, so those only count if
+        // we know them.
+        let files = inspection.injectedLibraries
+        let facts = files.isEmpty ? nil : BuildFacts(injected: files, tweaks: files.filter { $0.hasSuffix(".dylib") })
         let build = CatalogueBuild(rawName: inspection.name, bundleID: inspection.bundleID, developer: "",
                                    version: inspection.version, date: "", size: inspection.sizeBytes,
                                    minOS: inspection.minimumOS.isEmpty ? nil : inspection.minimumOS, iconURL: nil,
                                    downloadURL: local, sourceName: "Imported", sourceURL: nil, appURL: nil,
-                                   pickNote: nil, feedID: nil, displayName: inspection.name, facts: nil)
+                                   pickNote: nil, feedID: nil, displayName: inspection.name, facts: facts)
         group = AppGroup(id: inspection.bundleID.lowercased(), name: inspection.name, builds: [build])
     }
 
