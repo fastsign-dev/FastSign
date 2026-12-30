@@ -202,13 +202,26 @@ struct FeedCheck {
 
         // Version order.
         let less: [(String, String)] = [("1.5.9", "1.5.14"), ("1.0", "1.0.1"), ("1.99.99", "2.0"), ("9", "10"),
-                                         ("1.9", "1.20240101123456789012"), ("v2.0-beta1", "v2.0-beta2"), ("", "0.0.1")]
+                                         ("1.9", "1.20240101123456789012"), ("v2.0-beta1", "v2.0-beta2"), ("", "0.0.1"),
+                                         ("1.1.0-beta.13", "1.1.0"), ("1.1.0-beta.9", "1.1.0-beta.13"), ("1.0.9", "1.1.0-beta.1"),
+                                         ("1.1.0-beta.13", "1.1.1-beta.1"), ("1.0.5 Beta 8", "1.0.5"), ("2.1.0-BETA", "2.1"),
+                                         ("1.0-alpha.9", "1.0-beta.1"), ("1.0-beta.2", "1.0rc1"), ("1.0-rc.1", "1.0"),
+                                         ("2.7.0-nightly.20261220.1041", "2.7.0"), ("1.0.0", "1.0.0-b24")]
         for (a, b) in less {
             check(VersionOrder.compare(a, b) == -1 && VersionOrder.compare(b, a) == 1, "\(a) < \(b)")
         }
         for (a, b) in [("1.0", "1.0.0"), ("v2.01", "2.1"), ("20.49.3", "20.49.03")] {
             check(VersionOrder.compare(a, b) == 0, "\(a) == \(b)")
         }
+        let nuvio = ["1.1.0", "1.1.0-beta.13", "1.1.0-beta.12"].map { version in
+            CatalogueBuild(rawName: "Nuvio", bundleID: "x.nuvio", developer: "", version: version, date: "2026-12-29", size: nil, minOS: nil,
+                           iconURL: nil, downloadURL: URL(string: "https://r.example/\(version).ipa")!, sourceName: "r", sourceURL: nil,
+                           appURL: nil, pickNote: nil, feedID: nil, displayName: nil, facts: nil)
+        }
+        let stable = Grouping.groups(nuvio)["x.nuvio"]
+        check(stable?.newest.version == "1.1.0", "the finished version leads: \(stable?.newest.version ?? "-")")
+        check(stable?.update(from: "1.1.0", variant: nil) == nil, "and a beta of it is no update")
+        check(stable?.update(from: "1.1.0-beta.13", variant: nil)?.version == "1.1.0", "but it is one for the beta")
         check(VersionOrder.compare(version: "1.0", build: "10", date: "", version: "1.0", build: "9", date: "") == 1, "build tiebreak")
         check(VersionOrder.compare(version: "1.0", build: nil, date: "2026-12-14", version: "1.0", build: "9", date: "2026-12-13") == 1,
               "date tiebreak")
