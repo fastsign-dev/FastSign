@@ -255,20 +255,28 @@ enum EntitlementPlanner {
         result["com.apple.developer.team-identifier"] = team
         if let getTaskAllow = profileGrants["get-task-allow"] as? Bool { result["get-task-allow"] = getTaskAllow }
 
-        // The app's own group first, then its others with our team in front. Never TEAM.*.
+        // The app's own group first, for its extensions too, then the others with our team in front. Never TEAM.*.
+        // iOS saves to the first one. If an extension has a different one there, it can't find the login, and
+        // Instagram's notifications only say "You have a new notification".
+        let mainID = renamed.to.isEmpty ? bundleID : renamed.to
         let allowedKeychain = profileGrants["keychain-access-groups"] as? [String] ?? ["\(team).*"]
-        var keychain = ["\(team).\(bundleID)"]
+        var keychain = ["\(team).\(mainID)"]
         for group in original["keychain-access-groups"] as? [String] ?? [] {
             var rewritten = group
             if let dot = group.firstIndex(of: "."), group[..<dot].count == 10 { rewritten = team + group[dot...] }
             if rewritten.contains("*") { continue }
             if !keychain.contains(rewritten) { keychain.append(rewritten) }
         }
+        // Last, an extension's own group. It can have things in there from before.
+        if !keychain.contains("\(team).\(bundleID)") { keychain.append("\(team).\(bundleID)") }
         var keychainAllowed = keychain.filter { group in
             allowedKeychain.contains { Entitlements.matches(pattern: $0, value: group) }
         }
         // Without TEAM.* in the profile, the app's own group is whatever App ID it's signed with.
-        if keychainAllowed.isEmpty { keychainAllowed = [appID] }
+        if keychainAllowed.isEmpty {
+            let mainAppID = InstallAttempt.appID(profile: profile.applicationIdentifier, team: team, bundleID: mainID)
+            keychainAllowed = mainAppID == appID ? [appID] : [mainAppID, appID]
+        }
         result["keychain-access-groups"] = keychainAllowed
 
         let groups = (original["com.apple.security.application-groups"] as? [String] ?? []).compactMap { groupMap[$0] }

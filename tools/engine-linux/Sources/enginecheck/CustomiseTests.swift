@@ -280,6 +280,8 @@ func customiseTests(_ t: TestRun, work: URL) throws {
                 "copy: planner gives every nested bundle the copy's prefix", "\(ids)")
         let kc = plan.bundles.first?.entitlements["keychain-access-groups"] as? [String]
         t.check(kc?.first == "TEAM123456.com.google.ios.youtube.2", "copy: own keychain group first", "\(kc ?? [])")
+        let defaults = Set(plan.bundles.map { ($0.entitlements["keychain-access-groups"] as? [String])?.first ?? "none" })
+        t.check(defaults == ["TEAM123456.com.google.ios.youtube.2"], "copy: extensions save in the copy's keychain group too", "\(defaults)")
         _ = try InfoPlistEditor.apply(app: app, options: o, plan: plan, checkScheme: "fsck01")
         let main = try readPlist(app.appendingPathComponent("Info.plist")).dict
         t.check(main["CFBundleIdentifier"] as? String == "com.google.ios.youtube.2" && main["CFBundleDisplayName"] as? String == "YouTube 2",
@@ -302,6 +304,33 @@ func customiseTests(_ t: TestRun, work: URL) throws {
         t.check(pt["EXExtensionPointIdentifier"] as? String == "com.google.ios.youtube.2.point", "copy: .appexpt point")
         let de = try PropertyListSerialization.propertyList(from: Data(contentsOf: app.appendingPathComponent("de.lproj/InfoPlist.strings")), format: nil) as? [String: String]
         t.check(de?["CFBundleDisplayName"] == "YouTube 2", "localised names: copy's German name is YouTube 2")
+    }
+
+    // MARK: The login an app shares with its extensions
+    do {
+        // Instagram's notification extension. iOS saves to the first group, so that has to be the same one.
+        func groups(_ id: String, _ profile: ProvisioningProfile, original: [String]) -> [String] {
+            var log: [String] = []
+            let got = EntitlementPlanner.entitlements(for: id, original: ["keychain-access-groups": original], profile: profile,
+                                                      groupMap: [:], log: &log, label: id, renamed: ("com.ig", "com.ig.2"))
+            return got["keychain-access-groups"] as? [String] ?? []
+        }
+        let theirs = ["OLDTEAM123.platformFamily", "OLDTEAM123.shared"]
+        for (kind, id) in [("wildcard", "*"), ("one app ID", "app.shop.1")] {
+            let profile = try profile(id)
+            let app = groups("com.ig.2", profile, original: theirs), push = groups("com.ig.2.push", profile, original: theirs)
+            t.check(app == ["TEAM123456.com.ig.2", "TEAM123456.platformFamily", "TEAM123456.shared"], "keychain: the app's groups, \(kind)", "\(app)")
+            t.check(push == app + ["TEAM123456.com.ig.2.push"], "keychain: an extension has the app's first and its own last, \(kind)", "\(push)")
+            let silent = groups("com.ig.2.push", profile, original: [])
+            t.check(silent == ["TEAM123456.com.ig.2", "TEAM123456.com.ig.2.push"], "keychain: also if it doesn't ask for any, \(kind)", "\(silent)")
+        }
+        // A profile that only allows other IDs: both get the App ID they're signed with.
+        let plist: [String: Any] = ["Name": "t", "UUID": "u", "TeamIdentifier": ["TEAM123456"], "Entitlements":
+            ["application-identifier": "TEAM123456.shop.*", "keychain-access-groups": ["TEAM123456.shop.*"]] as [String: Any]]
+        let narrow = try ProvisioningProfile(data: PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0))
+        let app = groups("com.ig.2", narrow, original: theirs), push = groups("com.ig.2.push", narrow, original: theirs)
+        t.check(app == ["TEAM123456.shop.com.ig.2"] && push == app + ["TEAM123456.shop.com.ig.2.push"],
+                "keychain: shared with a profile for other IDs", "\(app) \(push)")
     }
 
     // MARK: Notifications
