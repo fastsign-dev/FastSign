@@ -42,6 +42,7 @@ struct SettingsSheet: View {
                 Section("Signing") { FasterSigningToggle().padding(.vertical, 4) }
                 if model.offersDNS { DNSSection() }
                 if model.selfUpdate.state != .unconfigured { updateSection }
+                Section("Storage") { ClearAppFiles() }
                 Section {
                     DiscordLink()
                     InstallLogMenu()
@@ -203,6 +204,53 @@ struct AboutView: View {
 
     private var version: String {
         SelfUpdateLive.runningVersion.description
+    }
+}
+
+/// Everything FastSign keeps that you can get again, gone in one go.
+private struct ClearAppFiles: View {
+    @Environment(AppModel.self) private var model
+    @ViewState private var size: Int64?
+    @ViewState private var asking = false
+    @ViewState private var clearing = false
+
+    /// An empty icon cache still takes up a little.
+    private var nothing: Bool { (size ?? 0) < 1_000_000 }
+
+    var body: some View {
+        Button { asking = true } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Clear app files").foregroundStyle(nothing || model.isBusy ? .secondary : .primary)
+                    Text("Apps you imported, downloads and icons.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                if clearing || size == nil {
+                    ProgressView()
+                } else {
+                    Text(nothing ? "Empty" : Fmt.size(size)).font(nothing ? .body : Mono.font(.body)).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .disabled(nothing || clearing || model.isBusy)
+        .task { size = await model.clearableSize() }
+        .confirmationDialog("Clear app files?", isPresented: $asking, titleVisibility: .visible) {
+            Button("Clear \(Fmt.size(size))", role: .destructive) {
+                clearing = true
+                Task {
+                    await model.clearAppFiles()
+                    size = await model.clearableSize()
+                    clearing = false
+                }
+            }
+        } message: {
+            Text("Your certificates, settings and installed apps stay."
+                + (model.needsImportedFiles ? " To reinstall an app you imported, you'll need its file again." : ""))
+        }
     }
 }
 

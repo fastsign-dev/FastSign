@@ -18,6 +18,10 @@ final class IconStore {
         return URLSession(configuration: config)
     }()
 
+    var diskUsage: Int64 { Int64(session.configuration.urlCache?.currentDiskUsage ?? 0) }
+
+    func clearDisk() { session.configuration.urlCache?.removeAllCachedResponses() }
+
     // Icons that come as data. Goes by a real hash, because Swift's own only looks at the start, and lots of PNGs start
     // the same.
     private let dataImages = NSCache<NSString, UIImage>()

@@ -30,6 +30,19 @@ enum LibraryStorage {
         return removed.sorted()
     }
 
+    /// How much the files in these folders take up.
+    static func size(of folders: [URL]) -> Int64 {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey]
+        var total: Int64 = 0
+        for folder in folders {
+            for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) ?? .init() {
+                guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+                total += Int64(values.fileSize ?? 0)
+            }
+        }
+        return total
+    }
+
     // MARK: - Serial import queue
 
     private static let importQueue = DispatchQueue(label: "dev.fastsign.imports", qos: .userInitiated)
