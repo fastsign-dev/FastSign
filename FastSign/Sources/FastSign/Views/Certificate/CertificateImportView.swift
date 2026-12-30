@@ -52,18 +52,16 @@ struct CertificateImportView: View {
             actions
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, Theme.groupGap)
-                .padding(.bottom, 8)
+                .padding(.bottom, Theme.margin)
                 .background(Self.sheetColor)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { actionsHeight = $0 }
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
         .background(Self.sheetColor)
-        .navigationTitle(mint.chromeHidden ? "" : "Add Certificate")
+        .navigationTitle("Add Certificate")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if !mint.chromeHidden {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { close() } }
-            }
+            ToolbarItem(placement: .topBarLeading) { CloseButton { if mint.done { land() } else { close() } } }
         }
         .presentationDetents([detent])
         .presentationDragIndicator(.visible)
@@ -97,14 +95,13 @@ struct CertificateImportView: View {
         .animation(Theme.smooth, value: flow.phase)
     }
 
-    /// Half the screen if it fits. Otherwise all of it.
+    /// As tall as what's in it. Empty, checking and added come out the same height, so the sheet stays still from picking
+    /// the files to Done.
     private var detent: PresentationDetent {
         if flow.asksPassword { return .large }
-        let bottom = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?
-            .safeAreaInsets.bottom ?? 34
-        let fit = (topInset + contentHeight + actionsHeight + bottom).rounded(.up)
+        let fit = (topInset + contentHeight + actionsHeight).rounded(.up)
         let screen = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.height }.first ?? 900
-        return fit > screen * 0.5 ? .large : .medium
+        return fit > screen * 0.85 ? .large : .height(fit)
     }
 
     // MARK: - Main block (the pass, or the choice deck)
@@ -115,10 +112,9 @@ struct CertificateImportView: View {
             sleeved
         case .choosing(let candidates, _):
             chooseDeck(candidates)
-        case .minted(let cert, _):
-            printingPass(cert)
-        default:
-            blankPass
+        case .checking, .problem, .minted:
+            // One view for all three. If they were separate, the pass would flicker when the checks finish.
+            printingPass(flow.mintedCertificate)
         }
     }
 
@@ -146,9 +142,14 @@ struct CertificateImportView: View {
 
     @ViewBuilder private var foot: some View {
         if let checks {
-            PassCheckRow(checks: checks)
-                .opacity(mint.footHidden ? 0 : 1)
-                .offset(y: mint.footHidden ? 8 : 0)
+            Group {
+                if checks.contains(where: { $0.state == .failed }) {
+                    PassCheckRow(checks: checks)
+                } else {
+                    CheckRecap(checks: checks)
+                }
+            }
+            .opacity(mint.footHidden ? 0 : 1)
         } else {
             PassFieldRow(fields: fields)
         }
@@ -186,18 +187,22 @@ struct CertificateImportView: View {
         [.running("Pair"), .running("This \(Device.name)"), .running("Apple", "Asking"), .running("Expiry")]
     }
 
+    private static func finalChecks(_ cert: Certificate) -> [PassCheck] {
+        [
+            .passed("Pair", "Matches"),
+            cert.includesThisDevice == true ? .passed("This \(Device.name)", "Included") : .unknown("This \(Device.name)"),
+            cert.revoked == false ? .passed("Apple", "Valid") : .unknown("Apple"),
+            .passed("Expiry", "\(Fmt.days(until: cert.expires)) days"),
+        ]
+    }
+
     /// The four checks, or nil when the pass shows its file fields instead.
     private var checks: [PassCheck]? {
         switch flow.phase {
         case .checking:
             return Self.runningChecks
         case .minted(let cert, _):
-            let final: [PassCheck] = [
-                .passed("Pair", "Matches"),
-                cert.includesThisDevice == true ? .passed("This \(Device.name)", "Included") : .unknown("This \(Device.name)"),
-                cert.revoked == false ? .passed("Apple", "Valid") : .unknown("Apple"),
-                .passed("Expiry", "\(Fmt.days(until: cert.expires)) days"),
-            ]
+            let final = Self.finalChecks(cert)
             let running = Self.runningChecks
             return (0..<4).map { $0 < mint.resolved ? final[$0] : running[$0] }
         case .problem(let p):
@@ -308,12 +313,19 @@ struct CertificateImportView: View {
     // MARK: Print
 
     /// The checks finish, then the real one spreads out from the corner.
-    private func printingPass(_ cert: Certificate) -> some View {
+    private func printingPass(_ cert: Certificate?) -> some View {
         ZStack {
             if !mint.done {
-                blankPass.accessibilityHidden(true)
+                blankPass.accessibilityHidden(cert != nil)
             }
-            CertificatePass(certificate: cert, printing: mint.printing)
+            if let cert { inkedPass(cert).transition(.identity) }
+        }
+        .opacity(mint.handedOff ? 0 : 1)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { passFrame = $0 }
+    }
+
+    private func inkedPass(_ cert: Certificate) -> some View {
+        CertificatePass(certificate: cert, printing: mint.printing)
                 .mask {
                     GeometryReader { geo in inked(Circle(), in: geo.size) }
                 }
@@ -342,9 +354,6 @@ struct CertificateImportView: View {
                 }
                 .opacity(mint.reveal)
                 .accessibilityHidden(!mint.done)
-        }
-        .opacity(mint.handedOff ? 0 : 1)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { passFrame = $0 }
     }
 
     /// Starts in the corner and grows until it covers everything.
@@ -354,8 +363,8 @@ struct CertificateImportView: View {
         return circle.frame(width: radius * 2, height: radius * 2).position(centre)
     }
 
-    /// The whole animation, in ms. Checks until 500, fields drop at 620, the pass appears from 800, days count from 950
-    /// to 1750, and the seal lands at 1550 with a buzz.
+    /// The whole animation, in ms. Ticks from 200 to 620, then they fade. The pass spreads out from 950, the text under it
+    /// comes in from 1250, the days count from 1050 to 1850, and the seal lands at 1650 with a buzz.
     private func printPass(_ cert: Certificate) async {
         let days = Fmt.days(until: cert.expires)
         if reduceMotion {
@@ -364,7 +373,7 @@ struct CertificateImportView: View {
             withAnimation(.easeInOut(duration: 0.35)) {
                 mint.footHidden = true
                 mint.reveal = 1
-                mint.chromeHidden = true
+                mint.fileHidden = true
                 mint.copyShown = true
                 mint.done = true
             }
@@ -373,42 +382,47 @@ struct CertificateImportView: View {
         }
         mint = MintState(printing: PassPrinting(days: 0, stamped: false))
         let start = ContinuousClock.now
-        func at(_ ms: Int) async { try? await Task.sleep(until: start + .milliseconds(ms), clock: .continuous) }
+        func at(_ ms: Int) async {
+            #if DEBUG
+            if let stop = flow.lensStop, ms > stop { try? await Task.sleep(for: .seconds(3_600)) }
+            #endif
+            try? await Task.sleep(until: start + .milliseconds(ms), clock: .continuous)
+        }
 
         for i in 0..<4 {
-            await at(i * 120)
+            await at(200 + i * 140)
             withAnimation(Theme.snappy) { mint.resolved = i + 1 }
         }
-        await at(620)
-        withAnimation(.easeIn(duration: 0.26)) { mint.footHidden = true }
-        await at(800)
+        await at(850)
+        withAnimation(.easeOut(duration: 0.2)) {
+            mint.footHidden = true
+            mint.fileHidden = true
+        }
+        await at(950)
         mint.wave = 1
         withAnimation(.easeOut(duration: 0.7)) { mint.ink = 1 }
-        var ms = 950
-        while ms <= 1750 {
+        var ms = 1050
+        while ms <= 1850 {
             await at(ms)
-            let progress = Double(ms - 950) / 800
+            let progress = Double(ms - 1050) / 800
             let eased = 1 - pow(1 - progress, 3)
             mint.printing?.days = Int((Double(days) * eased).rounded())
-            if ms >= 1300, mint.wave == 1 {
+            if ms >= 1250, !mint.copyShown { mint.copyShown = true }
+            if ms >= 1450, mint.wave == 1 {
                 withAnimation(.easeOut(duration: 0.2)) { mint.wave = 0 }
             }
-            if ms >= 1550, mint.printing?.stamped == false {
+            if ms >= 1650, mint.printing?.stamped == false {
                 withAnimation(.bouncy(duration: 0.25, extraBounce: 0.25)) { mint.printing?.stamped = true }
                 mint.stamps += 1
             }
-            if ms >= 1700, !mint.sheenOn {
+            if ms >= 1800, !mint.sheenOn {
                 mint.sheenOn = true
                 withAnimation(.easeInOut(duration: 0.6)) { mint.sheen = 1 }
-                withAnimation(Theme.smooth) {
-                    mint.chromeHidden = true
-                    mint.copyShown = true
-                }
             }
             ms += 33
         }
         mint.printing?.days = days
-        await at(2300)
+        await at(2450)
         mint.printing = nil
         mint.sheenOn = false
         mint.done = true
@@ -420,12 +434,17 @@ struct CertificateImportView: View {
         switch flow.phase {
         case .empty, .choosing:
             EmptyView()
-        case .checking:
-            fileRow
-        case .minted(let cert, let report):
-            mintedCopy(cert, report)
-                .opacity(mint.copyShown ? 1 : 0)
-                .offset(y: mint.copyShown ? 0 : 12)
+        case .checking, .minted:
+            ZStack(alignment: .top) {
+                // Holds the space from the start, so the sheet doesn't grow when the text comes in.
+                addedCopy(head: "In your Library", line: "New installs use it from now on.", checks: Self.runningChecks,
+                          notes: flow.udid == nil ? [.deviceNotChecked] : [])
+                    .hidden()
+                if case .minted(let cert, let report) = flow.phase { mintedCopy(cert, report) }
+                fileRow
+                    .opacity(mint.fileHidden ? 0 : 1)
+                    .accessibilityHidden(mint.fileHidden)
+            }
         case .problem(let problem):
             switch problem.kind {
             case .needsProfile: nextStep("Now add the .mobileprovision that came with it.")
@@ -527,29 +546,41 @@ struct CertificateImportView: View {
         case .alreadyAdded: ("Already in your Library", "New installs use it from now on.")
         case .profileUpdated: ("Profile updated", "Same certificate, newer profile. New installs use it from now on.")
         }
-        VStack(alignment: .leading, spacing: 0) {
-            Text(head)
-                .font(.title2.bold())
-                .accessibilityAddTraits(.isHeader)
-            Text(line)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
-            CheckRecap(items: [("Pair", true), ("This \(Device.name)", cert.includesThisDevice),
-                               ("Apple", cert.revoked.map { !$0 }), ("Expiry", true)])
-                .padding(.top, 16)
-            let notes = report.notes.filter { $0.kind != .otherPairs || !report.alternatives.isEmpty }.prefix(3)
+        // Which password worked doesn't matter any more, and the pass already says how long is left.
+        let notes = report.notes.filter {
+            switch $0.kind {
+            case .passwordFound, .expiresSoon: false
+            case .otherPairs: !report.alternatives.isEmpty
+            default: true
+            }
+        }
+        addedCopy(head: head, line: line, checks: Self.finalChecks(cert), notes: Array(notes.prefix(3)))
+    }
+
+    private func addedCopy(head: String, line: String, checks: [PassCheck], notes: [CertificateImportNote]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(head)
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                Text(line)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .arrives(mint.copyShown, order: 0)
+            CheckRecap(checks: checks)
+                .arrives(mint.copyShown, order: 1)
             if !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(notes)) { note in
+                    ForEach(notes) { note in
                         Text(note.text)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(.top, 16)
+                .arrives(mint.copyShown, order: 2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -558,24 +589,27 @@ struct CertificateImportView: View {
     // MARK: - Actions
 
     @ViewBuilder private var actions: some View {
-        VStack(spacing: 8) {
+        // Paste It has room of its own, and without the 8 the empty sheet is as tall as the next ones.
+        VStack(spacing: flow.phase == .empty ? 0 : 8) {
             switch flow.phase {
             case .empty:
                 PrimaryButton(title: "Choose Files") { picking = true }
                 pasteLine
-            case .checking:
-                secondary("Cancel", quiet: true) { flow.cancel() }
+            case .checking, .minted:
+                // Cancel sits where Done will be, so nothing moves when they swap.
+                ZStack {
+                    PrimaryButton(title: "Done") { land() }
+                        .arrives(mint.copyShown, order: 3)
+                        .disabled(!mint.copyShown)
+                        .accessibilityHidden(!mint.copyShown)
+                    if !flow.isMinted { secondary("Cancel", quiet: true) { flow.cancel() } }
+                }
             case .choosing(let candidates, _):
                 let front = self.front(of: candidates)
                 let sameKind = candidates.filter { $0.kind == front.kind }.count > 1
                 PrimaryButton(title: sameKind ? "Use This One" : "Use \(front.kind.title)") {
                     Task { await flow.useSelected() }
                 }
-            case .minted:
-                PrimaryButton(title: "Done") { land() }
-                    .opacity(mint.copyShown ? 1 : 0)
-                    .offset(y: mint.copyShown ? 0 : 12)
-                    .disabled(!mint.copyShown)
             case .problem(let problem):
                 problemActions(problem)
             }
@@ -739,6 +773,15 @@ struct CertificateImportView: View {
     }
 }
 
+private extension View {
+    /// Fades in and moves up a bit, one after the other.
+    func arrives(_ shown: Bool, order: Int) -> some View {
+        opacity(shown ? 1 : 0)
+            .offset(y: shown ? 0 : 12)
+            .animation(Theme.smooth.delay(Double(order) * 0.07), value: shown)
+    }
+}
+
 /// The print's moving parts.
 private struct MintState: Equatable {
     var resolved = 0
@@ -749,7 +792,7 @@ private struct MintState: Equatable {
     var printing: PassPrinting?
     var sheen: CGFloat = -1
     var sheenOn = false
-    var chromeHidden = false
+    var fileHidden = false
     var copyShown = false
     var stamps = 0
     var done = false

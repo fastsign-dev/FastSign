@@ -360,7 +360,7 @@ extension CertificateIntake {
             result.append(.init(kind: .revocationNotChecked, text: "Apple didn't answer the revocation check. FastSign will try again later."))
         }
         if evaluated.includes == nil {
-            result.append(.init(kind: .deviceNotChecked, text: "FastSign can't tell whether this \(Device.name) is in the profile."))
+            result.append(.deviceNotChecked)
         }
         switch evaluated.pair.identity.source {
         case .file: result.append(.init(kind: .passwordFound, text: "Unlocked with the password in the files."))
@@ -389,5 +389,12 @@ extension CertificateIntake {
             includesThisDevice: ctx.device.includes(profile), grantedEntitlements: profile.entitlements.keys.sorted(),
             appGroups: profile.appGroups, revoked: revocation?.revoked, checkedAt: revocation?.revoked == nil ? nil : ctx.now,
             profileName: profile.name, profileUUID: profile.uuid)
+    }
+}
+
+extension CertificateImportNote {
+    /// Also used by the sheet, to leave room for it before the checks are done.
+    static var deviceNotChecked: Self {
+        .init(kind: .deviceNotChecked, text: "FastSign can't tell whether this \(Device.name) is in the profile.")
     }
 }

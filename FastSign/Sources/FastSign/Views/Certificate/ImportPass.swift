@@ -29,6 +29,16 @@ struct PassCheck: Identifiable {
     var state: State
     var id: String { label }
 
+    var accessibilityValue: String {
+        switch state {
+        case .running: "checking"
+        case .passed: word + ", passed"
+        case .failed: word + ", failed"
+        case .skipped: "skipped"
+        case .unknown: word
+        }
+    }
+
     static func running(_ label: String, _ word: String = "Checking") -> PassCheck { .init(label: label, word: word, state: .running) }
     static func passed(_ label: String, _ word: String) -> PassCheck { .init(label: label, word: word, state: .passed) }
     static func failed(_ label: String, _ word: String) -> PassCheck { .init(label: label, word: word, state: .failed) }
@@ -171,7 +181,7 @@ struct PassFieldRow: View {
     }
 }
 
-/// The four checks. In a row, two by two, or a list, depending on how big the text is.
+/// The four checks when one has failed, with a word each. In a row, two by two, or a list, depending on how big the text is.
 struct PassCheckRow: View {
     let checks: [PassCheck]
 
@@ -181,14 +191,16 @@ struct PassCheckRow: View {
                 ForEach(checks) { cell($0).frame(maxWidth: .infinity, alignment: .leading) }
             }
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 12) {
-                GridRow { cell(checks[0]); cell(checks[1]) }
-                GridRow { cell(checks[2]); cell(checks[3]) }
+                GridRow { wide(checks[0]); wide(checks[1]) }
+                GridRow { wide(checks[2]); wide(checks[3]) }
             }
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(checks) { cell($0, wraps: true) }
             }
         }
     }
+
+    private func wide(_ check: PassCheck) -> some View { cell(check).frame(maxWidth: .infinity, alignment: .leading) }
 
     private func cell(_ check: PassCheck, wraps: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -209,7 +221,7 @@ struct PassCheckRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(check.label)
-        .accessibilityValue(accessibilityValue(check))
+        .accessibilityValue(check.accessibilityValue)
     }
 
     @ViewBuilder private func glyph(_ state: PassCheck.State) -> some View {
@@ -236,46 +248,50 @@ struct PassCheckRow: View {
         case .running, .passed: AnyShapeStyle(.primary)
         }
     }
-
-    private func accessibilityValue(_ check: PassCheck) -> String {
-        switch check.state {
-        case .running: "checking"
-        case .passed: check.word + ", passed"
-        case .failed: check.word + ", failed"
-        case .skipped: "skipped"
-        case .unknown: check.word
-        }
-    }
 }
 
-/// The recap under a printed pass: four small ticks.
+/// The four checks as one quiet line, on the pass while they run and under it once they're done. Only the marks change, so
+/// it never moves.
 struct CheckRecap: View {
-    let items: [(label: String, ok: Bool?)]
+    let checks: [PassCheck]
+    @ScaledMetric(relativeTo: .subheadline) private var mark: CGFloat = 14
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { ForEach(items, id: \.label, content: entry) }
+            HStack(spacing: 14) { ForEach(checks, content: entry) }
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
-                GridRow { entry(items[0]); entry(items[1]) }
-                GridRow { entry(items[2]); entry(items[3]) }
+                GridRow { entry(checks[0]); entry(checks[1]) }
+                GridRow { entry(checks[2]); entry(checks[3]) }
             }
-            VStack(alignment: .leading, spacing: 8) { ForEach(items, id: \.label, content: entry) }
+            VStack(alignment: .leading, spacing: 8) { ForEach(checks, content: entry) }
         }
-        .accessibilityElement(children: .combine)
     }
 
-    private func entry(_ item: (label: String, ok: Bool?)) -> some View {
-        let passed = item.ok == true
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: passed ? "checkmark" : "minus")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(passed ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
-                .accessibilityLabel(passed ? "passed" : "not checked")
-            Text(item.label)
+    private func entry(_ check: PassCheck) -> some View {
+        HStack(spacing: 5) {
+            ZStack {
+                switch check.state {
+                case .running:
+                    ProgressView().controlSize(.mini).tint(.secondary)
+                        .transition(.opacity)
+                case .passed:
+                    Image(systemName: "checkmark")
+                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                default:
+                    Image(systemName: "minus").foregroundStyle(.tertiary)
+                        .transition(.opacity)
+                }
+            }
+            .font(.caption.weight(.bold))
+            .frame(width: mark, height: mark)
+            Text(check.label)
                 .font(.subheadline)
-                .foregroundStyle(passed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
+                .foregroundStyle(check.state == .passed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
                 .fixedSize()
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(check.label)
+        .accessibilityValue(check.accessibilityValue)
     }
 }
 

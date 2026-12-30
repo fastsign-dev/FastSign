@@ -175,6 +175,8 @@ final class CertImportFlow {
     var lensUDID: String?? = nil
     /// Run the script as soon as the sheet appears (cert-minted plays the print).
     var lensAutoRun = false
+    /// Stops the added animation this many ms in, to look at it.
+    var lensStop: Int?
 
     /// A name ending in "/" is a folder.
     func setLens(files names: [String], links: [URL] = [], phase: Phase, password: String = "", asked: Bool = false) {
@@ -199,7 +201,8 @@ final class CertImportFlow {
 
     // MARK: Derived
 
-    var isMinted: Bool { if case .minted = phase { true } else { false } }
+    var mintedCertificate: Certificate? { if case .minted(let cert, _) = phase { cert } else { nil } }
+    var isMinted: Bool { mintedCertificate != nil }
     var problem: CertificateImportProblem? { if case .problem(let p) = phase { p } else { nil } }
     var asksPassword: Bool { [.needsPassword, .wrongPassword].contains(problem?.kind) }
     var hasZip: Bool { files.contains(where: \.isZip) }

@@ -6,7 +6,8 @@ import Foundation
 ///
 /// States: empty, checking, checking-folder, checking-link (a pasted link), linkbad (no link in there), choose, p12only,
 /// profileonly, password, wrongpw (1234 unlocks it), mismatch, wrongdevice, wrongdevice-noid (we don't know this
-/// phone's ID), revoked, expired, appstore, notcert, nokey, zippw, minted (plays the animation).
+/// phone's ID), revoked, expired, appstore, notcert, nokey, zippw, minted (plays the animation,
+/// minted-1200 stops it 1200 ms in, minted-noid can't check this phone).
 extension AppModel {
     func openCertificateLens(_ name: String) async {
         await openLibraryLens("library-full")
@@ -120,9 +121,16 @@ enum CertLensData {
                    files: ["alex-morgan.cer"])
         case "zippw":
             openOn(problem(.encryptedZip, file: "alex-morgan.zip", found: .init()), files: zip)
-        case "minted":
+        case let state where state.hasPrefix("minted"):
             flow.setLens(files: zip, phase: .checking)
             flow.lensAutoRun = true
+            flow.lensStop = state.split(separator: "-").last.flatMap { Int($0) }
+            if state.contains("noid") {
+                flow.lensUDID = .some(nil)
+                var unsure = adHoc
+                unsure.includesThisDevice = nil
+                opening = ready(unsure, notes: [.deviceNotChecked, .init(kind: .passwordFound, text: "Unlocked with the password in the files.")])
+            }
         default:
             flow.setLens(files: [], phase: .empty)
         }

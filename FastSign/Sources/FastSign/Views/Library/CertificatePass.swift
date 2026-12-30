@@ -169,18 +169,26 @@ struct CertificatePass: View {
         default:
             let days = printing?.days ?? Fmt.days(until: certificate.expires)
             HStack(alignment: .lastTextBaseline, spacing: 8) {
-                Text("\(days)")
-                    .font(.custom(Mono.regular, fixedSize: figure))    // `figure` grows with the text already
-                    .foregroundStyle(status == .fine ? AnyShapeStyle(.white) : AnyShapeStyle(status.accent))
-                    .contentTransition(.numericText(value: Double(days)))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                ZStack(alignment: .leading) {
+                    // While it counts up it's already as wide as it ends, so "days left" stays put.
+                    if printing != nil { number(Fmt.days(until: certificate.expires)).hidden() }
+                    number(days)
+                        .foregroundStyle(status == .fine ? AnyShapeStyle(.white) : AnyShapeStyle(status.accent))
+                        .contentTransition(.numericText(value: Double(days)))
+                }
                 Text(days == 1 ? "day left" : "days left")
                     .font(.body)
                     .foregroundStyle(.secondary)
                     .fixedSize()
             }
         }
+    }
+
+    private func number(_ days: Int) -> some View {
+        Text("\(days)")
+            .font(.custom(Mono.regular, fixedSize: figure))    // `figure` grows with the text already
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
     }
 
     private func endLine(_ status: PassStatus) -> some View {
