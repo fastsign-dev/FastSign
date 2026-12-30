@@ -50,7 +50,7 @@ struct SourceCandidate: Identifiable, Sendable {
 extension CatalogueStore {
     // MARK: Reading
 
-    /// The source's newest rows first, for its shelf on Discover. At most 8.
+    /// The source's newest rows first, for its shelf on Discover.
     func newestApps(in id: String, limit: Int) -> [CatalogueBuild] { Array(page(id).newest.prefix(limit)) }
 
     func page(_ id: String) -> SourcePage {

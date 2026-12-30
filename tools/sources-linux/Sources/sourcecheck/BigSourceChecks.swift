@@ -83,7 +83,11 @@ private func pageChecks() {
     let parsed = ParsedSource(name: "S", identifier: nil, iconURL: nil, builds: builds, skipped: [])
     let page = parsed.page
     check(page.apps.count == 23 && page.apps.first?.rawName == "Apple 9" && page.apps[1].rawName == "Apple 10" && page.apps.last?.rawName == "Zebra", "page: by name")
-    check(page.newest.count == 8 && page.newest.prefix(4).map(\.rawName) == ["Apple 10", "Apple 9", "Zebra", "Many 19"], "page: newest \(page.newest.map(\.rawName))")
+    check(page.newest.count == 23 && page.newest.prefix(4).map(\.rawName) == ["Apple 10", "Apple 9", "Zebra", "Many 19"], "page: newest \(page.newest.map(\.rawName))")
+    check(page.apps(in: .newest) == page.newest && page.apps(in: .name) == page.apps, "page: both orders")
+    let mixed = [made("Undated", "u", date: ""), made("Tool 10", "t10"), made("Old", "o", date: "2024-01-01"), made("Tool 9", "t9")]
+    let mixedPage = ParsedSource(name: "S", identifier: nil, iconURL: nil, builds: mixed, skipped: []).page
+    check(mixedPage.newest.map(\.rawName) == ["Tool 9", "Tool 10", "Old", "Undated"], "page: same day by name, no date last")
     check(page.newestDay == "2026-12-03", "page: newest day")
     let groups = Grouping.groups(builds)
     check(SourcePage.make(rows: parsed.rows, groups: groups, last: page) === page, "page: kept when nothing changed")

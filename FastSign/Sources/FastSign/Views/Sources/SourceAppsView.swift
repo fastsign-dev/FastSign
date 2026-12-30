@@ -5,6 +5,7 @@ struct SourceAppsView: View {
     @Environment(\.pageLayout) private var layout
     @Environment(\.dismiss) private var dismiss
     let sourceID: String
+    @AppStorage(SourceOrder.storageKey) private var order = SourceOrder.newest
     @ViewState private var confirmRemove = false
     @ViewState private var showTitle = false
     @ViewState private var query = ""
@@ -30,7 +31,7 @@ struct SourceAppsView: View {
         let page = catalogue.page(source.id)
         let apps = page.apps
         let query = query.trimmed
-        let shown = query.isEmpty ? apps : found ?? apps
+        let shown = query.isEmpty ? page.apps(in: order) : found ?? page.apps(in: order)
         let skipped = catalogue.sourceSkipped[source.id] ?? []
         let icons = apps.prefix(4).compactMap { catalogue.iconURL(for: catalogue.current($0)) }
         return ScrollView {
@@ -75,7 +76,7 @@ struct SourceAppsView: View {
                             .padding(.horizontal, layout.margin)
                     } else {
                         SourceAppList(apps: shown)
-                            .id(query.isEmpty ? "" : searched)
+                            .id(query.isEmpty ? order.rawValue : "search " + searched)
                             .rowCard(margin: layout.margin)
                     }
                 }
@@ -114,6 +115,12 @@ struct SourceAppsView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if apps.count > 1 {
+                        Picker("Sort By", selection: $order) {
+                            Text("Newest First").tag(SourceOrder.newest)
+                            Text("A to Z").tag(SourceOrder.name)
+                        }
+                    }
                     Button("Copy Link", systemImage: "doc.on.doc") { SourceText.copyLink(source) }
                     Button("Remove Source", systemImage: "trash", role: .destructive) { confirmRemove = true }
                 } label: {

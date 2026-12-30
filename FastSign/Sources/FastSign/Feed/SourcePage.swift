@@ -2,11 +2,19 @@
 
 import Foundation
 
+/// The order of the apps on a source's page.
+enum SourceOrder: String, CaseIterable, Sendable {
+    case newest, name
+
+    static let storageKey = "sources.order"
+}
+
 final class SourcePage: Sendable {
     /// The source's apps by name, one for each app and tweak. If two would show the same build, there's only
     /// one row.
     let apps: [CatalogueBuild]
-    /// The newest of them first (by date, then name), for its shelf on Discover.
+    /// The same apps by the date the source gives, newest first. The ones without a date come last. A shelf on
+    /// Discover shows the first few.
     let newest: [CatalogueBuild]
     /// The newest build's date, "" without one.
     let newestDay: String
@@ -16,9 +24,6 @@ final class SourcePage: Sendable {
     private let shown: [(id: String, name: String)]
 
     static let empty = SourcePage(rows: [], groups: [:])
-
-    /// The most a shelf shows.
-    private static let shelf = 8
 
     /// `rows` come from SourceParse.rows. `last` is the page from before, and you get it back if nothing's changed.
     static func make(rows: [CatalogueBuild], groups: [String: AppGroup], last: SourcePage?) -> SourcePage {
@@ -43,12 +48,11 @@ final class SourcePage: Sendable {
                 return a.build.rawName.localizedStandardCompare(b.build.rawName) == .orderedAscending
             }.map(\.build)
         newestDay = rows.map(\.date).max() ?? ""
-        // Only the last few days' builds can be among the newest.
-        let days = apps.map(\.date).sorted(by: >)
-        let oldest = days.isEmpty ? "" : days[min(Self.shelf, days.count) - 1]
-        newest = Array(apps.filter { $0.date >= oldest }.sorted { $0.date != $1.date ? $0.date > $1.date : $0.rawName < $1.rawName }
-            .prefix(Self.shelf))
+        // Dates are yyyy-MM-dd, so they compare as text. Apps from the same day stay in order of name.
+        newest = apps.parallelSorted { $0.date > $1.date }
     }
+
+    func apps(in order: SourceOrder) -> [CatalogueBuild] { order == .newest ? newest : apps }
 
     /// For each row, the build it stands for in the whole catalogue and its app's name there.
     private static func shown(_ rows: [CatalogueBuild], _ groups: [String: AppGroup]) -> [(id: String, name: String)] {
