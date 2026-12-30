@@ -471,6 +471,7 @@ final class AppModel {
 
     func removeRecord(_ app: InstalledApp) {
         library.removeAll { $0.id == app.id }
+        if hidesUpdates(app) { hideUpdates(app, false) }
         saveLibrary()
     }
 

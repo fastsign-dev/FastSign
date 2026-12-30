@@ -151,7 +151,7 @@ extension AppModel {
             let state = signer.state(now: now)
             let signing = certificate(for: app)
             let canSign = canSign(app)
-            let newer = canSign ? self.update(for: app) : nil
+            let newer = canSign && !hidesUpdates(app) ? self.update(for: app) : nil
             let keeps = updateKeepsData(app, ledger: ledger)
             let need: LibraryTriage.Need? = {
                 switch state {
@@ -232,6 +232,16 @@ extension AppModel {
         case 1: return "Stops opening tomorrow"
         default: return "Stops opening in \(days) days"
         }
+    }
+
+    // MARK: Hide Updates
+
+    /// By the ID it's installed as, so a copy has its own, and a reinstall changes nothing.
+    func hidesUpdates(_ app: InstalledApp) -> Bool { prefs.hiddenUpdates.contains(app.installedBundleID.lowercased()) }
+
+    func hideUpdates(_ app: InstalledApp, _ hide: Bool) {
+        let id = app.installedBundleID.lowercased()
+        updatePrefs { if hide { $0.hiddenUpdates.insert(id) } else { $0.hiddenUpdates.remove(id) } }
     }
 
     // MARK: Reinstall

@@ -119,6 +119,11 @@ struct LibraryAppMenu: View {
             Button("Reinstall", systemImage: "arrow.clockwise") { model.reinstall(app) }
                 .disabled(model.isBusy)
         }
+        if model.hidesUpdates(app) {
+            Button("Show Updates", systemImage: "bell") { withAnimation(Theme.smooth) { model.hideUpdates(app, false) } }
+        } else if model.update(for: app) != nil {
+            Button("Hide Updates", systemImage: "bell.slash") { withAnimation(Theme.smooth) { model.hideUpdates(app, true) } }
+        }
         if model.catalogue.group(for: app) != nil {
             Button("Show in Discover", systemImage: "square.grid.2x2") { model.showInBrowse(app) }
         }
