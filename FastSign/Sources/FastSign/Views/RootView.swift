@@ -102,7 +102,6 @@ private struct LifeCycle: ViewModifier {
                 // After the first frame, so a link that opened FastSign has put its own screen up.
                 try? await Task.sleep(for: .seconds(1))
                 model.offerEarlyAccess()
-                model.offerFasterSigning()
             }
             .task {
                 // "FastSign 1.3 is available". Not on top of anything else.
@@ -119,7 +118,6 @@ private struct LifeCycle: ViewModifier {
                         // A link that brought FastSign forward puts its own screen up first.
                         try? await Task.sleep(for: .seconds(1))
                         model.offerEarlyAccess()
-                        model.offerFasterSigning()
                     }
                 }
                 // If iOS closes us it keeps a screenshot, and shows it the next time you open FastSign. That looks like
@@ -223,15 +221,9 @@ private struct RootAlerts: ViewModifier {
             } message: {
                 Text(selfUpdate.notice?.message ?? "")
             }
-            .alert(model.fasterSigningOffer?.title ?? "FastSign", isPresented: Binding(isPresent: $model.fasterSigningOffer)) {
-                Button("Turn On") { FasterSigningOffer().turnOn() }
-                Button("Not Now", role: .cancel) {}
-            } message: {
-                Text(model.fasterSigningOffer?.message ?? "")
-            }
             .alert("FastSign \(selfUpdate.prompt?.version?.title ?? "") is available",
                    isPresented: Binding(get: { selfUpdate.prompt != nil && selfUpdate.notice == nil
-                                            && model.interruptedNotice == nil && model.fasterSigningOffer == nil },
+                                            && model.interruptedNotice == nil },
                                         set: { if !$0 { selfUpdate.prompt = nil } }),
                    presenting: selfUpdate.prompt) { offer in
                 Button(SelfUpdateLive.updatesItself ? "Update" : "Open Website") { model.startPromptedSelfUpdate(offer) }

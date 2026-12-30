@@ -23,8 +23,6 @@ final class SelfUpdateModel {
     var byBrowser = false
     /// What to say after FastSign has updated itself, once.
     var notice: (title: String, message: String, showLog: Bool, succeeded: Bool)?
-    /// This launch is the first of a newer FastSign that updated itself.
-    @ObservationIgnored private(set) var updated = false
     /// The last self-update's log (kept after the alert closes, for Copy Log).
     @ObservationIgnored private(set) var lastLog = ""
     /// Goes up with every check, so an older one that answers late gets ignored.
@@ -104,7 +102,6 @@ final class SelfUpdateModel {
         store.clear()
         let outcome = SelfUpdate.outcome(pending, running: running, bundleID: Bundle.main.bundleIdentifier ?? "", now: Date())
         FSLog.engine.notice("self-update record: \(String(describing: outcome), privacy: .public) stage \(pending.stage.rawValue, privacy: .public)")
-        if case .updated = outcome { updated = true }
         if let said = SelfUpdate.notice(outcome) {
             let head = "FastSign self-update \(pending.from) to \(pending.to), last stage \(pending.stage.rawValue), now \(running)"
             lastLog = ([head] + pending.log).joined(separator: "\n")
@@ -243,7 +240,7 @@ extension AppModel {
               !UserDefaults.standard.bool(forKey: "FSSelfUpdateAuto") else { return }
         #endif
         await selfUpdate.launchCheck {
-            !showOnboarding && !earlyAccessDue && !showEarlyAccess && fasterSigningOffer == nil && !showInstallSheet && session == nil
+            !showOnboarding && !earlyAccessDue && !showEarlyAccess && !showInstallSheet && session == nil
         }
     }
 

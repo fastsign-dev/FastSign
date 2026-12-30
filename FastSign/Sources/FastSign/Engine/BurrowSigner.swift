@@ -13,9 +13,12 @@ import Darwin
 /// This never says no to an app. If Burrow doesn't want it, zsign gets it, and any error comes from there. If the
 /// finished app doesn't pass its check, iOS never gets all of it.
 enum BurrowSigner {
-    /// Settings, Faster signing. Off until someone turns it on.
+    /// Settings, Faster signing. On unless someone turned it off. No value means they never touched it.
     static let defaultsKey = "dev.fastsign.fasterSigning"
-    static var enabled: Bool { UserDefaults.standard.bool(forKey: defaultsKey) }
+    static var enabled: Bool { enabled(in: .standard) }
+    static func enabled(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: defaultsKey) == nil || defaults.bool(forKey: defaultsKey)
+    }
     /// On, and not given up on since FastSign started.
     static var goesFirst: Bool { enabled && !BurrowDesk.shared.distrusted }
 

@@ -1,6 +1,6 @@
 # Install screen spec
 
-There are two install screens. An install that starts with Settings > Faster signing on gets **the signing screen**
+There are two install screens. An install that starts with Settings > Faster signing on (the default) gets **the signing screen**
 (below, `Views/Install/Signing/`); with it off it gets **the ring** (the rest of this file, `RingScreen.swift`). It's
 decided once, when the session starts (`InstallSession.usesSigningScreen`), so the switch never swaps a screen that is up.
 What both use (buttons, wording, the Steps sheet) is in `InstallParts.swift`.

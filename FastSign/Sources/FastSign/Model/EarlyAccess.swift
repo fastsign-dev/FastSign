@@ -26,21 +26,8 @@ extension AppModel {
         showEarlyAccess = true
     }
 
-    /// Asks about Faster signing, once. Only if nothing else is up and FastSign is really on screen, because iOS also
-    /// opens it in the background.
-    func offerFasterSigning() {
-        #if DEBUG
-        let defaults = UserDefaults.standard
-        if defaults.string(forKey: "FSLens") != nil || defaults.bool(forKey: "FSSelfUpdateAuto") { return }
-        #endif
-        guard !showOnboarding, !earlyAccessDue, nothingUp, UIApplication.shared.applicationState == .active,
-              WindowInsets.window?.rootViewController?.presentedViewController == nil, FasterSigningOffer().take() else { return }
-        fasterSigningOffer = FasterSigningOffer.words(updated: updatedLine)
-        updatedLine = nil
-    }
-
     private var nothingUp: Bool {
-        !showEarlyAccess && fasterSigningOffer == nil && !showInstallSheet && session == nil && !showCertificateSheet && inbound == nil
+        !showEarlyAccess && !showInstallSheet && session == nil && !showCertificateSheet && inbound == nil
             && sourceLink == nil && !showSettings && interruptedNotice == nil && importError == nil && certificateIDError == nil
             && selfUpdate.notice == nil && selfUpdate.prompt == nil
     }

@@ -32,8 +32,7 @@ I've been working on FastSign since early November. The app itself started in mi
   <img src="docs/images/speed.webp" width="830" alt="FastSign signed itself in 0.05 seconds. Pokémon GO took 0.3s, MyFitnessPal 0.4s, Duolingo with its 6,142 files 0.5s, and a huge 1.27 GB game 1.1s.">
 </p>
 
-That's on my iPhone, with Faster signing on. You still have to wait for iOS to install it after that. Can't fix that one,
-sorry.
+That's on my iPhone. You still have to wait for iOS to install it after that. Can't fix that one, sorry.
 
 ### How?
 
@@ -44,8 +43,8 @@ So I wrote **[Burrow](https://github.com/fastsign-dev/Burrow)**. It never unzips
 still packed, and starts handing it to iOS before it's even done. If an app is too weird for it, [zsign](https://github.com/zhlynn/zsign) takes over and does it the
 normal way.
 
-It's still new, so you have to turn it on yourself: **Settings > Faster signing**. If you like this kind of thing,
-[here's how it works](https://github.com/fastsign-dev/Burrow/blob/main/docs/how-it-works.md).
+It's on by default. If it ever gets in your way, turn it off in **Settings > Faster signing**. If you like this kind of
+thing, [here's how it works](https://github.com/fastsign-dev/Burrow/blob/main/docs/how-it-works.md).
 
 ## What else?
 

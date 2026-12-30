@@ -70,10 +70,8 @@ website only has Stable.
    version: "FastSign updated. Now on 1.2 (7). Your certificates and apps are still here." Still the old version:
    "FastSign wasn't updated. It's still on 1.0 (1). Try again from Settings." with Copy Log. After Return to Stable:
    "You're back on Stable". The first update to a build with the early access note shows that instead of the success
-   notice. While the Faster signing setting has never been touched, the success notice also offers to turn it on
-   (`FasterSigningOffer`, once; without an update to report, the offer goes up on its own). Anything else, or a record
-   older than a day: nothing. DEBUG builds always offer Copy Log (the old run's install log up to the hand-off). The
-   "Install didn't finish" notice is not shown for a self-update.
+   notice. Anything else, or a record older than a day: nothing. DEBUG builds always offer Copy Log (the old run's
+   install log up to the hand-off). The "Install didn't finish" notice is not shown for a self-update.
 
 ### The hand-off
 
@@ -147,7 +145,6 @@ a value the last Stable can't decode.
 | `-FSSelfUpdateHandOff suspend-exit\|suspend\|exit\|stay` | Hand-off action; `stay` does nothing, so you can swipe FastSign away yourself |
 | `-FSSelfUpdateSettle <s>` | Wait after the last byte before acting (default 1.5) |
 | `-FSSelfUpdateByBrowser YES` | Behave as before iOS 26: Open Website instead of Update |
-| `-FSForgetFasterSigning YES` | As if the Faster signing setting had never been touched, for its one-time offer |
 | `-FSSelfUpdateExitDelay <s>` | Home Screen to exit for `suspend-exit` (default 1) |
 
 Saved copies of these keys are dropped at launch like the other launch keys.

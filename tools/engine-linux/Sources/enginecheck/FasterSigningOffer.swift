@@ -1,1 +1,0 @@
-../../../../FastSign/Sources/FastSign/Engine/FasterSigningOffer.swift

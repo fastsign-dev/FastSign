@@ -86,13 +86,13 @@ struct SettingsSheet: View {
     }
 
     private struct FasterSigningToggle: View {
-        @AppStorage(BurrowSigner.defaultsKey) private var on = false
+        @AppStorage(BurrowSigner.defaultsKey) private var on = true
 
         var body: some View {
             Toggle(isOn: $on) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Faster signing")
-                    Text("New and still being tested. Apps it can't handle are signed the usual way.")
+                    Text("Apps it can't handle are signed the usual way.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
