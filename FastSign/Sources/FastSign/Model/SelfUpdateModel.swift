@@ -240,7 +240,7 @@ extension AppModel {
               !UserDefaults.standard.bool(forKey: "FSSelfUpdateAuto") else { return }
         #endif
         await selfUpdate.launchCheck {
-            !showOnboarding && !earlyAccessDue && !showEarlyAccess && !showInstallSheet && session == nil
+            !showOnboarding && !earlyAccessDue && !showEarlyAccess && dnsQuestion == nil && !showInstallSheet && session == nil
         }
     }
 

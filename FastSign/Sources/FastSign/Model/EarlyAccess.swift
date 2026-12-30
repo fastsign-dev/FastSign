@@ -26,8 +26,8 @@ extension AppModel {
         showEarlyAccess = true
     }
 
-    private var nothingUp: Bool {
-        !showEarlyAccess && !showInstallSheet && session == nil && !showCertificateSheet && inbound == nil
+    var nothingUp: Bool {
+        !showEarlyAccess && dnsQuestion == nil && !showInstallSheet && session == nil && !showCertificateSheet && inbound == nil
             && sourceLink == nil && !showSettings && interruptedNotice == nil && importError == nil && certificateIDError == nil
             && selfUpdate.notice == nil && selfUpdate.prompt == nil
     }
@@ -35,6 +35,7 @@ extension AppModel {
     /// Turning Beta updates on in the note asks for the beta straight away.
     func earlyAccessClosed() {
         markEarlyAccessSeen()
+        offerDNSSoon()
         if selfUpdate.wantsBeta { Task { await launchSelfUpdateCheck() } }
     }
 }

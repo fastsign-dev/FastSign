@@ -13,8 +13,10 @@ enum PreloadedSetup {
         var heroStyle: String?
         var accent: String?
         var startPage: String?
+        /// This copy offers NexRevokeDNS Dynamic (NexRevokeDNS.swift).
+        var offersNexRevokeDNS = false
 
-        var isEmpty: Bool { appearance == nil && installStyle == nil && heroStyle == nil && accent == nil && startPage == nil }
+        var isEmpty: Bool { !offersNexRevokeDNS && appearance == nil && installStyle == nil && heroStyle == nil && accent == nil && startPage == nil }
     }
 
     struct Result: Equatable, Sendable {
@@ -61,6 +63,8 @@ enum PreloadedSetup {
                 if let text = value as? String { patch.accent = text } else { ignored.append(key) }
             case "startPage":
                 if let text = value as? String { patch.startPage = text } else { ignored.append(key) }
+            case "nexRevokeDNS":
+                if let flag = value as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID() { patch.offersNexRevokeDNS = flag.boolValue } else { ignored.append(key) }
             default:
                 ignored.append(key)
             }

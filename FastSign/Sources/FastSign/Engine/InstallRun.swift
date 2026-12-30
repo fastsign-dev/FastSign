@@ -96,6 +96,10 @@ final class InstallRun {
     private var installdProgress: Double?
     private var installdSeenAt: Date?
 
+    /// The DNS that has to let iOS's check through for this install, when they use one (NexRevokeDNS).
+    private var dnsUID = NexRevokeDNS.active()
+    private var dns = NexRevokeDNS.Upkeep()
+
     /// Told what this install puts on the phone, once it is signed.
     var onSigned: ((InstallReceipt) -> Void)?
     /// Told how the signing goes (SigningNews).
@@ -214,9 +218,16 @@ final class InstallRun {
             let server = try await serve(app.signed)
             keepAlive.start()
             watchAppState()
+            let through = letThrough()
             let link = try await installLink(app, server: server)
             try await signAgainIfNeeded(input, server: server)
             try stillRunning()
+            if dnsUID != nil {
+                await through?.value
+                await letThrough()?.value       // signing again can outlast the first
+                await waitForDNS()
+                try stillRunning()
+            }
             await openPrompt(link)
         } catch let failure as InstallFailure {
             fail(failure)
@@ -620,6 +631,47 @@ final class InstallRun {
         recorder.save(now: true)
     }
 
+    // MARK: - Their DNS
+
+    /// Asks their DNS to let iOS's check through, when it's time to. Never holds up or fails the install by itself.
+    @discardableResult
+    private func letThrough(force: Bool = false) -> Task<Void, Never>? {
+        guard let dnsUID, dns.begin(force: force) else { return nil }
+        return Task {
+            let answer = await NexRevokeDNS.allow(uid: dnsUID, server: Self.dnsServer)
+            dns.end(answer)
+            guard phase != .finished else { return }
+            switch answer {
+            case .allowed: note("NexRevokeDNS: install check let through")
+            case .refused(let status): note("NexRevokeDNS: refused, HTTP \(status)")
+            case .unreachable: note("NexRevokeDNS: no answer")
+            }
+        }
+    }
+
+    /// The phone may still go by an older "blocked". Ten seconds at most: it often clears, and iOS may not need it.
+    private func waitForDNS() async {
+        guard dns.allowedAt != nil else { return }
+        for second in stride(from: 0, through: 10, by: 2) {
+            guard phase != .finished, await NexRevokeDNS.blockedHere() == true else {
+                if second > 0 { note("NexRevokeDNS: this phone caught up after \(second) s") }
+                return
+            }
+            if second == 10 { break }
+            try? await Task.sleep(for: .seconds(2))
+        }
+        note("NexRevokeDNS: this phone still has the check blocked, from an older answer")
+    }
+
+    private static var dnsServer: URL {
+        #if DEBUG
+        // `-FSDNSServer <link>`: a stand-in for the service.
+        if let link = UserDefaults.standard.string(forKey: "FSDNSServer"), let url = URL(string: link) { return url }
+        #endif
+        return NexRevokeDNS.server
+    }
+
+
     // MARK: - Watchdog
 
     /// They closed the prompt or missed it, so show it again. Only works before iOS starts downloading.
@@ -760,6 +812,7 @@ final class InstallRun {
     private func tick() {
         guard phase != .finished else { ticker?.cancel(); return }
         recorder.keepFresh()
+        letThrough()
         guard !diagnosing else { return }
         let inPhase = Date().timeIntervalSince(phaseSince)
         switch phase {
@@ -1074,6 +1127,7 @@ final class InstallRun {
     private func done() {
         let seconds = Date().timeIntervalSince(started)
         note(String(format: "Done in %.1f s", seconds))
+        letThrough(force: true)     // iOS checks once more when the app is first opened
         finish(.done(seconds: seconds, notes: notes))
     }
 

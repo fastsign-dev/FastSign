@@ -40,6 +40,8 @@ extension AppModel {
             } else if host == "app", let id = query["bundleID"] ?? query["id"] {
                 pendingAppBundleID = id
                 tab = .browse
+            } else if host == "nexrevokedns", scheme == "fastsign" {
+                askAboutDNS(uid: query["uid"] ?? "")
             }
         default:
             break

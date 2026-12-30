@@ -40,6 +40,7 @@ struct SettingsSheet: View {
                     .padding(.vertical, 4)
                 }
                 Section("Signing") { FasterSigningToggle().padding(.vertical, 4) }
+                if model.offersDNS { DNSSection() }
                 if model.selfUpdate.state != .unconfigured { updateSection }
                 Section {
                     DiscordLink()

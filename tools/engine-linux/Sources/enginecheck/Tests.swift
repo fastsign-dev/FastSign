@@ -385,6 +385,7 @@ func runTests(work: URL) throws -> Int32 {
     try runSelfUpdateTests(t, work: work)
     runFasterSigningTests(t)
     try runPreloadTests(t, work: work)  // PreloadTests.swift
+    runNexRevokeDNSTests(t)  // NexRevokeDNSTests.swift
 
     print("\(t.count - t.failures)/\(t.count) passed")
     return t.failures == 0 ? 0 : 1

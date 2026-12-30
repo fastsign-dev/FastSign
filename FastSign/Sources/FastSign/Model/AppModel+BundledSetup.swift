@@ -32,6 +32,7 @@ extension AppModel {
             refreshEngine()
             if welcome && certificates.isEmpty && !prefs.skippedCertificate { showOnboarding = true }
         }
+        offerDNSSoon()
         await addBundledRepos(groups.flatMap(\.repos))
     }
 
@@ -53,6 +54,10 @@ extension AppModel {
         take("iconStyle", patch.heroStyle, \.heroStyle)
         take("accent", patch.accent, \.accent)
         if !applied.isEmpty { updatePrefs { $0 = new } }
+        if patch.offersNexRevokeDNS {
+            UserDefaults.standard.set(true, forKey: NexRevokeDNS.offeredKey)
+            applied.append("nexRevokeDNS")
+        }
         return (applied, ignored)
     }
 

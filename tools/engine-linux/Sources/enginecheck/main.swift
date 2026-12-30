@@ -95,6 +95,7 @@ if args.count == 3, args[1] == "tests" {
     let base = try runTests(work: URL(fileURLWithPath: args[2]))
     exit(extra == 0 && base == 0 ? 0 : 1)
 }
+if args.count == 3, args[1] == "dns" { exit(runNexRevokeDNSMock(args[2])) }
 if args.count >= 9, args[1] == "burrow-compare" { exit(try runBurrowCompare(Array(args.dropFirst(2)))) }
 if args.count >= 8, args[1] == "burrow-desk" {
     let code = try runBurrowDesk(Array(args.dropFirst(2)))

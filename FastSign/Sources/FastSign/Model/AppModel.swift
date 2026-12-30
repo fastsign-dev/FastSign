@@ -66,6 +66,8 @@ final class AppModel {
     var showOnboarding = false
     /// The early access note, for people who don't see the welcome screen.
     var showEarlyAccess = false
+    /// The question about their DNS, with the UID filled in if a link had one (DNSOffer.swift).
+    var dnsQuestion: DNSQuestion?
     var certificateIDError: String?
     var importError: String?
     /// Set by links like fastsign://app?bundleID=...; Discover pushes the app page.
@@ -204,7 +206,7 @@ final class AppModel {
         let stale = ["FSOpenURL", "FSLens", "FSLensApp", "FSLensNotify", "FSSteps", "FSInstallStyle", "FSSelfUpdate",
                      "FSSelfUpdateBeta", "FSSelfUpdateAuto", "FSSelfUpdateAllowSame", "FSSelfUpdateSHA256", "FSSelfUpdateHandOff",
                      "FSSelfUpdateSettle", "FSSelfUpdateExitDelay", "FSSelfUpdateByBrowser", "FSDescFixture",
-                     "FSSigning", "FSWave", "FSFrames", "FSNotFirst", "FSSize", "FSPrompt", "FSNoPicture", "FSStalls"].filter { saved[$0] != nil }
+                     "FSSigning", "FSWave", "FSFrames", "FSNotFirst", "FSSize", "FSPrompt", "FSNoPicture", "FSStalls", "FSDNSServer"].filter { saved[$0] != nil }
         guard !stale.isEmpty else { return }
         for key in stale { saved[key] = nil }
         defaults.setPersistentDomain(saved, forName: id)

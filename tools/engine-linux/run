@@ -5,4 +5,6 @@ cd "$(dirname "$0")/../.."
 export IOS_TIMEOUT="${IOS_TIMEOUT:-1500}"
 [ -f .ios-cache/openssl-host/out/lib/libcrypto.a ] || bin/ios 'scripts/build-openssl.sh --host' >/dev/null
 bin/ios 'swift build -c release --package-path tools/engine-linux --scratch-path .ios-cache/engine-linux >/dev/null \
-  && .ios-cache/engine-linux/release/enginecheck tests build/enginetests'
+  && .ios-cache/engine-linux/release/enginecheck tests build/enginetests \
+  && { python3 tools/engine-linux/mock_dns.py --port 48099 >/dev/null & mock=$!; sleep 1; code=0; \
+       .ios-cache/engine-linux/release/enginecheck dns http://127.0.0.1:48099 || code=$?; kill $mock; exit $code; }'

@@ -42,6 +42,7 @@ struct RootView: View {
             }
             .modifier(RootSheets())
             .modifier(RootAlerts())
+            .modifier(DNSQuestionAlert())
             #if DEBUG
             .overlay(alignment: .top) {
                 if let lens = model.backgroundLens { BackgroundLensPanel(lens: lens) }
@@ -102,6 +103,7 @@ private struct LifeCycle: ViewModifier {
                 // After the first frame, so a link that opened FastSign has put its own screen up.
                 try? await Task.sleep(for: .seconds(1))
                 model.offerEarlyAccess()
+                model.offerDNS()
             }
             .task {
                 // "FastSign 1.3 is available". Not on top of anything else.
@@ -118,6 +120,7 @@ private struct LifeCycle: ViewModifier {
                         // A link that brought FastSign forward puts its own screen up first.
                         try? await Task.sleep(for: .seconds(1))
                         model.offerEarlyAccess()
+                        model.offerDNS()
                     }
                 }
                 // If iOS closes us it keeps a screenshot, and shows it the next time you open FastSign. That looks like
@@ -172,7 +175,7 @@ private struct RootSheets: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var model = model
         content
-            .fullScreenCover(isPresented: $model.showOnboarding) {
+            .fullScreenCover(isPresented: $model.showOnboarding, onDismiss: { model.offerDNSSoon() }) {
                 WelcomeView()
             }
             .sheet(isPresented: $model.showEarlyAccess, onDismiss: { model.earlyAccessClosed() }) {
