@@ -5,6 +5,9 @@ extension AppModel {
     func pageAction(for build: CatalogueBuild, choice: CertificateIDChoice? = nil) -> PageAction {
         if let current = session(for: build.bundleID), current.isRunning { return .progress }
         if isBusy { return .blocked }
+        if isOwnFile(build.downloadURL, bundleID: build.bundleID) {
+            return PageAction.resolve(versionOrder: VersionOrder.compare(build.version, SelfUpdateLive.runningVersion.short))
+        }
         guard let app = choice.map({ certificateRecord($0.id) }) ?? record(for: build), isInstalled(record: app),
               choice.map({ recordMatchesApp(app, app: $0.app) }) ?? true else { return .get }
         let group = catalogue.group(for: build.groupKey)

@@ -269,9 +269,11 @@ struct AppPageView: View {
         // thing.
         var inspection = key.localInspection ?? build.inspection
         if let target = key.targetID { inspection?.bundleID = target }
-        let result = await model.engine.preflight(inspection, sizeBytes: build.size,
+        var result = await model.engine.preflight(inspection, sizeBytes: build.size,
                                                   minimumOS: build.minOS, bundleID: key.targetID ?? build.bundleID,
                                                   certificateID: key.certificate?.id)
+        // FastSign picks its own certificate, and nobody should delete it because of the one selected here.
+        if model.isOwnFile(build.downloadURL, bundleID: build.bundleID), key.targetID == nil { result.removeAll { $0.id == "app.installed" } }
         // A previous edition or certificate can finish checking after the new one.
         guard !Task.isCancelled else { return }
         withAnimation(Theme.smooth) {

@@ -104,8 +104,11 @@ struct ConfigurePage: View {
             ConfigureAttention(checks: attention)
             let choice = selectedCertificateID == suggestion ? suggestion : nil
             HStack(spacing: 10) {
-                // Nothing to change while it's installing, and the progress needs the room.
-                if model.pageAction(for: ctx.build, choice: choice) != .progress { ConfigureCustomiseButton(action: ctx.customise) }
+                // Nothing to change while it's installing, and the progress needs the room. FastSign itself stays as it is.
+                if model.pageAction(for: ctx.build, choice: choice) != .progress,
+                   !model.isOwnFile(ctx.build.downloadURL, bundleID: ctx.build.bundleID) {
+                    ConfigureCustomiseButton(action: ctx.customise)
+                }
                 ConfigureGetButton(build: ctx.build, blocked: ctx.blocked, tint: tint, choice: choice)
             }
             .fixedSize(horizontal: false, vertical: true)

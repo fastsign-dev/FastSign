@@ -53,7 +53,7 @@ website only has Stable.
 4. **Signing** (`SignPipeline` with `SelfUpdate.Target`):
    - Refused unless the IPA is FastSign (executable `FastSign` plus the `fastsign` scheme or the check queries) and
      newer than the running build (marketing version, then build number). Never a downgrade, except the exact version
-     Return to Stable named (`Target.returningTo`).
+     Return to Stable named (`Target.returningTo`), or a FastSign IPA the user opened (`Target.anyVersion`).
    - Options are forced: the running bundle ID (`Bundle.main`), URL schemes kept, nothing customised.
    - Info.plist (`SelfUpdate.rewriteInfo`, inside `InfoPlistEditor.apply`): `CFBundleIdentifier` is the running one;
      `BGTaskSchedulerPermittedIdentifiers` start with it whatever prefix the IPA came with; any

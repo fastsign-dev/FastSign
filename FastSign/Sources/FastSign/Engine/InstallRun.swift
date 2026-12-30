@@ -388,7 +388,7 @@ final class InstallRun {
             }
             updateVersion = SelfUpdate.Version(short: app.version, build: app.build)
         } else if app.bundleID.caseInsensitiveCompare(Bundle.main.bundleIdentifier ?? "") == .orderedSame {
-            throw InstallFailure("Can't install this", "It would replace FastSign itself: this certificate only covers FastSign's app ID.",
+            throw InstallFailure("This would replace FastSign", "This app has the same bundle ID as FastSign. Use Install a Copy to give it its own.",
                                  detail: "signed bundle ID \(app.bundleID) equals FastSign's")
         }
     }
@@ -895,7 +895,8 @@ final class InstallRun {
     private func savePending(_ stage: SelfUpdate.Pending.Stage?) {
         guard let target = selfUpdate else { return }
         if pending == nil, let to = updateVersion {
-            pending = SelfUpdate.Pending(bundleID: target.bundleID, from: target.running, to: to, startedAt: Date())
+            pending = SelfUpdate.Pending(bundleID: target.bundleID, from: target.running, to: to, startedAt: Date(),
+                                         copyID: SelfUpdateLive.copyID)
         }
         guard var record = pending else { return }
         if let stage { record.stage = stage }

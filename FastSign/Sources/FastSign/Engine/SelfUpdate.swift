@@ -66,6 +66,15 @@ enum SelfUpdate {
         var allowSameVersion = false
         /// Return to Stable: the one older version that may be installed. nil everywhere else.
         var returningTo: Version?
+        /// They opened this FastSign themselves, so any version is fine.
+        var anyVersion = false
+    }
+
+    /// Whether an opened file is FastSign, going by its bundle ID. Signers change ours, so it can have the ID this copy
+    /// has or the one it's built with. `taken`: Library has another app under that ID, which is a copy they installed.
+    static func isOwn(_ id: String, runningID: String, taken: Bool) -> Bool {
+        let id = id.lowercased()
+        return id == runningID.lowercased() || (id == builtBundleID && !taken)
     }
 
     /// Is this FastSign? It always has the same executable name, and either our URL scheme or the check schemes.
@@ -88,7 +97,8 @@ enum SelfUpdate {
         return options
     }
 
-    /// Why we won't do this: it isn't FastSign, or it isn't newer (unless you're going back to Stable). nil is fine.
+    /// Why we won't do this: it isn't FastSign, or it isn't newer (unless you're going back to Stable or picked the file
+    /// yourself). nil is fine.
     static func refusal(info: [String: Any], target: Target) -> (title: String, reason: String)? {
         guard isFastSign(info) else {
             return ("That isn't FastSign", "The update file is another app, so it wasn't signed.")
@@ -96,6 +106,7 @@ enum SelfUpdate {
         guard let version = Version(info: info) else {
             return ("Couldn't read the update", "The update file has no version number.")
         }
+        if target.anyVersion { return nil }
         switch order(version, against: target.running) {
         case .newer: return nil
         case .same where target.allowSameVersion: return nil
@@ -117,9 +128,9 @@ enum SelfUpdate {
         var reason: String {
             switch self {
             case let .otherTeam(running, signing):
-                return "FastSign on this iPhone was signed by team \(running) and this certificate is team \(signing). iOS won't update an app across teams. Add the certificate FastSign was installed with, or delete FastSign and install it again, which deletes your certificates and Library."
+                return "FastSign was installed with a certificate from team \(running), and this one is from \(signing). iOS only updates it with the same team, so add that certificate first. Don't delete FastSign, or your certificates and Library go with it."
             case let .appID(running, new):
-                return "This certificate signs FastSign as \(new), but it was installed as \(running). iOS would refuse the update. Use a certificate that covers \(running)."
+                return "FastSign was installed as \(running), and this certificate would make it \(new). iOS won't update it then, so add the certificate you installed it with."
             }
         }
     }
@@ -279,6 +290,8 @@ enum SelfUpdate {
         var to: Version
         var startedAt: Date
         var stage: Stage = .prompt
+        /// Which files FastSign was running from (SelfUpdateLive.copyID). An install always brings new ones.
+        var copyID: String?
         /// The install log up to the hand-off, for Copy Log after the relaunch.
         var log: [String] = []
     }
@@ -292,10 +305,16 @@ enum SelfUpdate {
 
     static let pendingLifetime: TimeInterval = 24 * 3600
 
-    static func outcome(_ pending: Pending, running: Version, bundleID: String, now: Date) -> Outcome {
+    static func outcome(_ pending: Pending, running: Version, bundleID: String, copyID: String? = nil, now: Date) -> Outcome {
         guard pending.bundleID == bundleID, now.timeIntervalSince(pending.startedAt) < pendingLifetime else { return .stale }
         if order(running, against: pending.to) == .same {
-            return order(pending.to, against: pending.from) == .older ? .returned(running) : .updated(running)
+            // The same version again: the number can't tell us, but the files can.
+            if pending.to == pending.from {
+                if pending.stage == .prompt { return .stale }
+                if let copyID, copyID == pending.copyID { return .notApplied(running) }
+            }
+            return pending.from.isBeta && !pending.to.isBeta && order(pending.to, against: pending.from) == .older
+                ? .returned(running) : .updated(running)
         }
         if order(running, against: pending.from) == .same { return .notApplied(running) }
         return .stale
@@ -306,7 +325,7 @@ enum SelfUpdate {
         switch outcome {
         case .updated(let version): return ("FastSign updated", "Now on \(version). Your certificates and apps are still here.")
         case .returned(let version): return ("You're back on Stable", "Now on \(version). Your certificates and apps are still here.")
-        case .notApplied(let version): return ("FastSign wasn't updated", "It's still on \(version). Try again from Settings.")
+        case .notApplied(let version): return ("FastSign wasn't updated", "It's still on \(version). Try again.")
         case .stale: return nil
         }
     }

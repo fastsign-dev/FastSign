@@ -100,7 +100,8 @@ final class SelfUpdateModel {
         let store = SelfUpdateLive.store
         guard let pending = store.load() else { return false }
         store.clear()
-        let outcome = SelfUpdate.outcome(pending, running: running, bundleID: Bundle.main.bundleIdentifier ?? "", now: Date())
+        let outcome = SelfUpdate.outcome(pending, running: running, bundleID: Bundle.main.bundleIdentifier ?? "",
+                                         copyID: SelfUpdateLive.copyID, now: Date())
         FSLog.engine.notice("self-update record: \(String(describing: outcome), privacy: .public) stage \(pending.stage.rawValue, privacy: .public)")
         if let said = SelfUpdate.notice(outcome) {
             let head = "FastSign self-update \(pending.from) to \(pending.to), last stage \(pending.stage.rawValue), now \(running)"
@@ -234,6 +235,28 @@ extension AppModel {
         return .ready(request)
     }
 
+    /// They opened a FastSign IPA. It goes over this one like an update, with everything still here.
+    func isOwnFile(_ file: URL, bundleID: String) -> Bool {
+        file.isFileURL && SelfUpdate.isOwn(bundleID, runningID: Bundle.main.bundleIdentifier ?? "",
+                                           taken: record(for: bundleID) != nil)
+    }
+
+    /// `request` if it's for a FastSign they opened. A copy has an ID of its own, and is just another app.
+    func startOwnFile(_ request: InstallRequest) -> Bool {
+        guard !request.isSelfUpdate, case .local(let file) = request.source, request.options.bundleID == nil, !request.options.secondCopy,
+              isOwnFile(file, bundleID: request.bundleID), let updater = engine as? SelfUpdating else { return false }
+        guard SelfUpdateLive.updatesItself else {
+            selfUpdate.notice = ("Update from the website", SelfUpdate.browserSteps(iOSMajor: SelfUpdateLive.iOSMajor), false, false)
+            return true
+        }
+        let ready = updater.selfUpdateReadiness()
+        var request = request
+        request.options = SignOptions()
+        request.isSelfUpdate = true
+        startSelfUpdate(ready.certificate == nil ? .noCertificate : ready.problems.first.map { .blocked($0) } ?? .ready(request))
+        return true
+    }
+
     func launchSelfUpdateCheck() async {
         #if DEBUG
         guard UserDefaults.standard.string(forKey: "FSLens") == nil,
@@ -254,7 +277,7 @@ extension AppModel {
     private func startSelfUpdate(_ prep: SelfUpdatePrep, ifNothing: () -> Void = {}) {
         switch prep {
         case .ready(let request): start(request)
-        case .blocked(let problem): importError = problem.title + ". " + problem.reason
+        case .blocked(let problem): selfUpdate.notice = (problem.title, problem.reason, false, false)
         case .noCertificate: showCertificateSheet = true
         case .byBrowser: UIApplication.shared.open(SelfUpdateLive.websiteURL)
         case .nothing: ifNothing()

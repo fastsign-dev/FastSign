@@ -538,6 +538,7 @@ final class AppModel {
             showCertificateSheet = true
             return
         }
+        if startOwnFile(request) { return }
         var request = request
         let signer = certificate(for: request.options)
         if request.options.certificateApp != nil {

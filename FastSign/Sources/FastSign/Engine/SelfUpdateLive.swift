@@ -11,6 +11,12 @@ enum SelfUpdateLive {
         SelfUpdate.Version(info: Bundle.main.infoDictionary ?? [:]) ?? .init(short: "0", build: "0")
     }
 
+    /// Where our executable is and which file it is.
+    static let copyID: String? = Bundle.main.executableURL.map { file in
+        let number = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.systemFileNumber] as? NSNumber
+        return "\(file.path) \(number?.stringValue ?? "")"
+    }
+
     /// The running FastSign's signed entitlements, read from its own executable once.
     nonisolated(unsafe) private static let signedEntitlements: [String: Any] = {
         guard let exe = Bundle.main.executableURL else { return [:] }

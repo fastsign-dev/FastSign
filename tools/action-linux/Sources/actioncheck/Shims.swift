@@ -69,6 +69,7 @@ final class AppModel {
     func record(for bundleID: String) -> InstalledApp? { InstalledApp.index(library)[bundleID.lowercased()] }
     func signer(for app: InstalledApp) -> AppSigner { AppSigner(key: app.certificateID ?? "unknown") }
     func isInstalled(_ id: String) -> Bool { record(for: id).map(isInstalled(record:)) ?? false }
+    func isOwnFile(_ file: URL, bundleID: String) -> Bool { false }
     func isInstalled(record app: InstalledApp) -> Bool { installedBundles.contains(app.installedBundleID) }
     func customisation(for id: String) -> SignOptions { saved[id.lowercased()] ?? SignOptions() }
     func request(for build: CatalogueBuild, options: SignOptions? = nil) -> InstallRequest {
@@ -96,4 +97,8 @@ final class AppModel {
     func update(for app: InstalledApp) -> CatalogueBuild? {
         app.group(catalogue.group(for:))?.update(from: app.version, variant: app.variant, tweak: app.tweak)
     }
+}
+
+enum SelfUpdateLive {
+    static let runningVersion = (short: "1.0", build: "1")
 }

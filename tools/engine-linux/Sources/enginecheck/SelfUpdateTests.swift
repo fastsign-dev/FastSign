@@ -41,7 +41,14 @@ func runSelfUpdateTests(_ t: TestRun, work: URL) throws {
     var older = fsInfo; older["CFBundleShortVersionString"] = "0.9"; older["CFBundleVersion"] = "50"
     let r = SelfUpdate.refusal(info: older, target: allow)
     t.check(r?.title == "That's an older FastSign" && r?.reason.contains("0.9 (50)") == true && r?.reason.contains("1.0 (1)") == true,
-            "self-update: an older FastSign is always refused, with both versions", "\(String(describing: r))")
+            "self-update: an older FastSign is refused, with both versions", "\(String(describing: r))")
+    var opened = target; opened.anyVersion = true
+    t.check([same, older, fsInfo].allSatisfy { SelfUpdate.refusal(info: $0, target: opened) == nil }, "self-update: a FastSign you opened goes in, whichever version")
+    t.check(SelfUpdate.refusal(info: ["CFBundleExecutable": "YouTube"], target: opened)?.title == "That isn't FastSign", "self-update: another app still doesn't")
+    t.check(SelfUpdate.isOwn("dev.FastSign.app", runningID: running, taken: false) && SelfUpdate.isOwn(running.uppercased(), runningID: running, taken: true),
+            "self-update: an opened FastSign has our built ID or the one that's running")
+    t.check(!SelfUpdate.isOwn("dev.fastsign.app", runningID: running, taken: true) && !SelfUpdate.isOwn("com.google.ios.youtube", runningID: running, taken: false),
+            "self-update: a copy in Library and other apps aren't this one")
 
     // MARK: Options
     var remembered = SignOptions()
@@ -157,7 +164,7 @@ func runSelfUpdateTests(_ t: TestRun, work: URL) throws {
             == [.appID(running: "TEAM123456." + running, new: "TEAM123456.com.else")], "self-update: explicit profile for another ID: installd refuses")
     var unknown = target; unknown.teamID = nil; unknown.applicationIdentifier = nil
     t.check(SelfUpdate.problems(target: unknown, profileTeam: "OTHER12345", profileAppID: "OTHER12345.*").isEmpty, "self-update: nothing known about the running copy: no claim")
-    t.check(SelfUpdate.Problem.otherTeam(running: "A", signing: "B").reason.contains("deletes your certificates"), "self-update: the team warning says what deleting costs")
+    t.check(SelfUpdate.Problem.otherTeam(running: "A", signing: "B").reason.contains("your certificates and Library go"), "self-update: the team warning says what deleting costs")
 
     // MARK: Which certificate
     typealias C = SelfUpdate.Candidate
@@ -190,6 +197,15 @@ func runSelfUpdateTests(_ t: TestRun, work: URL) throws {
     t.check(SelfUpdate.outcome(p, running: V(short: "1.0", build: "2"), bundleID: running, now: now.addingTimeInterval(SelfUpdate.pendingLifetime)) == .stale,
             "self-update: a day old: say nothing")
     t.check(SelfUpdate.notice(.updated(V(short: "1.2", build: "7")))?.message == "Now on 1.2 (7). Your certificates and apps are still here.", "self-update notice: updated")
+    var again = p; again.to = again.from; again.stage = .prompt
+    t.check(SelfUpdate.outcome(again, running: again.from, bundleID: running, now: now) == .stale, "self-update: the same version, closed at the prompt: say nothing")
+    again.stage = .handedOff
+    t.check(SelfUpdate.outcome(again, running: again.from, bundleID: running, now: now) == .updated(again.from), "self-update: the same version, handed over: updated")
+    again.copyID = "a 1"
+    t.check(SelfUpdate.outcome(again, running: again.from, bundleID: running, copyID: "a 1", now: now) == .notApplied(again.from), "self-update: the same version from the same files: not applied")
+    t.check(SelfUpdate.outcome(again, running: again.from, bundleID: running, copyID: "b 2", now: now) == .updated(again.from), "self-update: the same version from new files: updated")
+    var down = p; down.to = V(short: "0.9", build: "1")
+    t.check(SelfUpdate.outcome(down, running: down.to, bundleID: running, now: now) == .updated(down.to), "self-update: an older one you opened isn't Return to Stable")
     t.check(SelfUpdate.notice(.notApplied(V(short: "1.0", build: "1")))?.title == "FastSign wasn't updated", "self-update notice: not applied")
     t.check(SelfUpdate.notice(.stale) == nil, "self-update notice: stale says nothing")
     do {

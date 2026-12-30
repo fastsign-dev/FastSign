@@ -60,7 +60,7 @@ extension AppModel {
     /// Signs an imported app while you're still looking at it. `draft` is what you've picked, once you stop changing
     /// things.
     func signAhead(_ build: CatalogueBuild, draft: SignOptions?) async {
-        guard build.downloadURL.isFileURL, !isBusy else { return }
+        guard build.downloadURL.isFileURL, !isBusy, draft != nil || !isOwnFile(build.downloadURL, bundleID: build.bundleID) else { return }
         if draft != nil {
             try? await Task.sleep(for: .milliseconds(350))
             if Task.isCancelled || isBusy { return }
