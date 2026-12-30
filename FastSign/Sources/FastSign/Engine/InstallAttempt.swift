@@ -43,7 +43,7 @@ public struct InstallAttempt: Codable, Equatable, Sendable, Identifiable {
         var version: String?
         var build: String?
         var teamID: String?
-        var appID: String?               // the whole App ID it's signed as, never a wildcard
+        var appID: String?               // the App ID it's signed as, "TEAM.*" too
         var certificateID: String?
         var profileID: String?
         var kind: String?
@@ -124,16 +124,18 @@ public struct InstallAttempt: Codable, Equatable, Sendable, Identifiable {
 
     /// Whether signing with `cert` would change the App ID. iOS won't install over the old copy then, no matter whose
     /// it is.
-    static func changesAppID(profile: String, team: String, to cert: Certificate, bundleID: String) -> Bool {
-        let old = appID(profile: profile, team: team, bundleID: bundleID)
-        let new = appID(profile: cert.applicationIdentifier, team: cert.teamID, bundleID: bundleID)
+    static func changesAppID(profile: String, team: String, to cert: Certificate, bundleID: String, whole: Bool) -> Bool {
+        let old = whole ? wholeAppID(profile: profile, team: team, bundleID: bundleID) : profile
+        let new = whole ? wholeAppID(profile: cert.applicationIdentifier, team: cert.teamID, bundleID: bundleID) : cert.applicationIdentifier
         return !old.isEmpty && !new.isEmpty && old != new
     }
 
-    /// The App ID to sign with. Usually TEAM.<bundle ID>. With a profile for one ID, it's that one. Some only cover
-    /// part ("TEAM.com.*"), and if the app isn't in there it gets an ID that is. The bundle ID stays the same either
-    /// way.
-    static func appID(profile: String, team: String, bundleID: String) -> String {
+    /// The App ID with the bundle ID filled in, TEAM.<bundle ID>. With a profile for one ID, it's that one. Some only
+    /// cover part ("TEAM.com.*"), and if the app isn't in there it gets an ID that is.
+    ///
+    /// Apps aren't signed with this any more, they get the profile's as it is, "TEAM.*". Other signers do that, and iOS
+    /// only installs over a copy with exactly the same one. See InstallLedger.whole for who keeps this.
+    static func wholeAppID(profile: String, team: String, bundleID: String) -> String {
         guard profile.hasSuffix("*") else { return profile }
         let own = "\(team).\(bundleID)", covered = String(profile.dropLast())
         return own.hasPrefix(covered) || !covered.hasPrefix(team + ".") ? own : covered + bundleID

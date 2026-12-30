@@ -313,7 +313,7 @@ enum InstallDiagnosis {
                     "Check your Home Screen before trying again")
         case .unseenCopy:
             return ("iOS didn't install the app", "iOS refused it without saying why.",
-                    "If you already have \(facts.appName.isEmpty ? "this app" : facts.appName), delete it first; that clears its data")
+                    "If you already have \(facts.appName.isEmpty ? "this app" : facts.appName), use the certificate it was installed with. Deleting it also works, but clears its data")
         case .iOS270:
             return ("iOS didn't fetch the app", "iOS 27.0 sometimes blocks the hand-off from Apple's prompt.",
                     "Restart this iPhone and Try Again, or update iOS")

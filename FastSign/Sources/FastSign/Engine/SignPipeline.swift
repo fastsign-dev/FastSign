@@ -20,6 +20,8 @@ enum SignPipeline {
         var tweaks: [TweakPackage.Source] = []
         /// App Groups already handed out on this device; the plan adds this app's.
         var groupLedger = AppGroupLedger()
+        /// The apps that keep their whole App ID (InstallLedger.whole).
+        var whole: Set<String> = []
         /// Set when we're signing a newer FastSign. nil for every other app.
         var selfUpdate: SelfUpdate.Target? = nil
         /// ElleKit, for tweaks that need Cydia Substrate.
@@ -296,7 +298,7 @@ enum SignPipeline {
         let opensGroup = try input.selfUpdate == nil && EntitlementPlanner.opensGroup(app: app, mentions: mentions)
         func planned() -> SigningPlan {
             EntitlementPlanner.plan(app: app, profile: input.profile, options: options, ledger: input.groupLedger,
-                                    fillMissing: input.selfUpdate == nil, opensGroup: opensGroup)
+                                    fillMissing: input.selfUpdate == nil, opensGroup: opensGroup, whole: input.whole)
         }
         var plan = planned()
         // Watch apps and App Clips go anyway. If there are other encrypted extensions, take those out too, plan again

@@ -56,8 +56,36 @@ extension InstallLedger {
     /// apps.
     @MainActor static func changesAppID(_ bundleID: String, to cert: Certificate, known: [String: Entry]? = nil) -> Bool {
         guard let entry = (known ?? all())[bundleID.lowercased()],
-              InstallAttempt.changesAppID(profile: entry.appID, team: entry.teamID, to: cert, bundleID: bundleID) else { return false }
+              InstallAttempt.changesAppID(profile: entry.appID, team: entry.teamID, to: cert, bundleID: bundleID,
+                                          whole: isWhole(bundleID)) else { return false }
         return answers(bundleID) == true
+    }
+}
+
+/// Apps FastSign signed with their whole App ID, "TEAM.com.a.b", which is what we used to do. iOS only updates them with
+/// the same one, so they keep it. Everything else gets the profile's.
+extension InstallLedger {
+    private static let wholeKey = "engine.wholeAppIDs"
+    private static var savedWhole: [String] { UserDefaults.standard.stringArray(forKey: wholeKey) ?? [] }
+
+    /// Once, on the first launch that knows about this: everything installed so far has its whole App ID. `library` has
+    /// more than we do, because only 20 apps can have a scheme.
+    static func rememberWhole(library: [String]) {
+        guard UserDefaults.standard.object(forKey: wholeKey) == nil else { return }
+        UserDefaults.standard.set(Set(library.map { $0.lowercased() }).union(all().keys).sorted(), forKey: wholeKey)
+    }
+
+    static func isWhole(_ bundleID: String) -> Bool { savedWhole.contains(bundleID.lowercased()) }
+
+    /// Bundle IDs to sign that way now, in lower case. Not the ones we know are gone, or were installed again by another
+    /// signer.
+    @MainActor static func whole() -> Set<String> { Set(savedWhole.filter { answers($0) != false }) }
+
+    /// It's installed, and this is how it was signed.
+    static func signed(_ bundleID: String, whole: Bool) {
+        var ids = Set(savedWhole)
+        if whole { ids.insert(bundleID.lowercased()) } else { ids.remove(bundleID.lowercased()) }
+        UserDefaults.standard.set(ids.sorted(), forKey: wholeKey)
     }
 }
 

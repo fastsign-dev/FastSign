@@ -74,6 +74,8 @@ final class InstallRun {
     private var bundleID = ""
     private var buildVersion = ""
     private var checkScheme: String?
+    /// The apps that keep their whole App ID, as they were when we signed.
+    private var whole: Set<String> = []
     private var signedProfile: ProvisioningProfile?
     private var before: Workspace.Installed?
     /// A copy was on the iPhone before this install, from the ledger and the proxy.
@@ -208,6 +210,7 @@ final class InstallRun {
             var input = Self.signInput(ipa: ipa.url, deleteAfterUnzip: ipa.isOurs, work: work, cert: job.cert, paths: job.paths,
                                        password: job.password, profile: profile, options: job.options, checkScheme: checkScheme)
             input.selfUpdate = job.selfUpdate
+            whole = input.whole
             let app = try await sign(input)
             if app.groupLedger != input.groupLedger, job.selfUpdate == nil { groupLedger = app.groupLedger }
             try checkIdentity(app)
@@ -554,6 +557,7 @@ final class InstallRun {
         input.icon = options.iconID.map(CustomIcon.folder)
         input.tweaks = options.tweaks.filter(\.on).map { .init(name: $0.name, folder: TweakPackage.folder($0.id)) }
         input.groupLedger = AppGroupLedger.load()
+        input.whole = InstallLedger.whole()
         return input
     }
 
@@ -610,7 +614,9 @@ final class InstallRun {
         attempt.new.version = out.version
         attempt.new.build = out.build
         attempt.new.teamID = profile.teamID
-        attempt.new.appID = InstallAttempt.appID(profile: profile.applicationIdentifier, team: profile.teamID, bundleID: out.bundleID)
+        attempt.new.appID = signedWhole
+            ? InstallAttempt.wholeAppID(profile: profile.applicationIdentifier, team: profile.teamID, bundleID: out.bundleID)
+            : profile.applicationIdentifier
         attempt.new.profileID = profile.uuid
         attempt.new.deviceIncluded = profile.includesThisDevice()
         attempt.old.present = replacing ? true : copy.installed
@@ -620,7 +626,8 @@ final class InstallRun {
             attempt.old.build = before?.version
             // This only knows about our copy, and that one's there as long as it answers.
             if InstallLedger.answers(out.bundleID) == true, let entry = InstallLedger.entry(out.bundleID) {
-                attempt.old.appID = InstallAttempt.appID(profile: entry.appID, team: entry.teamID, bundleID: out.bundleID)
+                attempt.old.appID = InstallLedger.isWhole(out.bundleID)
+                    ? InstallAttempt.wholeAppID(profile: entry.appID, team: entry.teamID, bundleID: out.bundleID) : entry.appID
                 attempt.old.version = attempt.old.version ?? entry.version
                 attempt.old.build = attempt.old.build ?? entry.build
                 attempt.old.certificateID = entry.certificateID
@@ -1124,7 +1131,10 @@ final class InstallRun {
         }
     }
 
+    private var signedWhole: Bool { selfUpdate != nil || whole.contains(bundleID.lowercased()) }
+
     private func done() {
+        if selfUpdate == nil { InstallLedger.signed(bundleID, whole: signedWhole) }
         let seconds = Date().timeIntervalSince(started)
         note(String(format: "Done in %.1f s", seconds))
         letThrough(force: true)     // iOS checks once more when the app is first opened

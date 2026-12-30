@@ -129,7 +129,7 @@ enum SelfUpdate {
     static func appID(target: Target, profileTeam: String, profileAppID: String) -> String {
         if let running = target.applicationIdentifier, !running.isEmpty,
            Entitlements.matches(pattern: profileAppID, value: running) { return running }
-        return InstallAttempt.appID(profile: profileAppID, team: profileTeam, bundleID: target.bundleID)
+        return InstallAttempt.wholeAppID(profile: profileAppID, team: profileTeam, bundleID: target.bundleID)
     }
 
     /// What iOS would complain about. Empty means it should be fine.

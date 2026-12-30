@@ -1,6 +1,6 @@
 import Foundation
 
-// enginecheck IPA P12 PASSWORD PROFILE WORKDIR [--expect-id ID] [--id ID] [--name NAME] [--copy] [--vzip] [--tamper]
+// enginecheck IPA P12 PASSWORD PROFILE WORKDIR [--expect-id ID] [--id ID] [--name NAME] [--whole ID] [--copy] [--vzip] [--tamper]
 // [--ellekit DYLIB] [--tweak DYLIB_OR_DEB]
 // enginecheck tests WORKDIR
 let args = CommandLine.arguments
@@ -138,7 +138,7 @@ if args.count >= 3, args[1] == "space" {   // enginecheck space IPA...: the spac
     exit(0)
 }
 guard args.count >= 6 else {
-    print("usage: enginecheck IPA P12 PASSWORD PROFILE WORKDIR [--expect-id ID] [--id ID] [--name NAME] [--copy] [--vzip] [--tamper] [--ellekit DYLIB] [--tweak DYLIB_OR_DEB]")
+    print("usage: enginecheck IPA P12 PASSWORD PROFILE WORKDIR [--expect-id ID] [--id ID] [--name NAME] [--whole ID] [--copy] [--vzip] [--tamper] [--ellekit DYLIB] [--tweak DYLIB_OR_DEB]")
     exit(2)
 }
 let ipa = URL(fileURLWithPath: args[1]), p12 = URL(fileURLWithPath: args[2]), password = args[3]
@@ -168,6 +168,7 @@ let startedAt = Date()
 do {
     var input = SignPipeline.Input(ipa: ipa, deleteIPAAfterUnzip: false, work: work, certificate: cert, p12: p12, password: password,
                                    profileURL: profileURL, profile: profile, options: options, checkScheme: "fsck07")
+    if let i = args.firstIndex(of: "--whole") { input.whole = [args[i + 1].lowercased()] }   // keeps its whole App ID
     if let i = args.firstIndex(of: "--ellekit") { input.elleKit = URL(fileURLWithPath: args[i + 1]) }   // FastSign's ElleKit copy
     if let i = args.firstIndex(of: "--tweak") {
         let file = URL(fileURLWithPath: args[i + 1]), folder = input.work.appendingPathComponent("tweak")

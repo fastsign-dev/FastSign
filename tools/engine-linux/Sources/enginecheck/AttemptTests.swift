@@ -130,10 +130,10 @@ func runAttemptTests(_ t: TestRun, work: URL) throws {
         t.check(scrubber.scrub("Signed MyNotes 1.1 (2) as com.example.notes, 58 MB") == "Signed MyNotes 1.1 (2) as com.example.notes, 58 MB", "private: ordinary lines are untouched")
         t.check(scrubber.tag(team) == scrubber.tag(team) && scrubber.tag(team) != scrubber.tag("ZZ99ZZ99ZZ")
                 && scrubber.tag(team) != LogScrubber(salt: "other").tag(team), "private: tags match on one phone only")
-        t.check(InstallAttempt.appID(profile: "T.*", team: "T", bundleID: "a.b") == "T.a.b" && InstallAttempt.appID(profile: "T.x", team: "T", bundleID: "a.b") == "T.x",
+        t.check(InstallAttempt.wholeAppID(profile: "T.*", team: "T", bundleID: "a.b") == "T.a.b" && InstallAttempt.wholeAppID(profile: "T.x", team: "T", bundleID: "a.b") == "T.x",
                 "App ID: a wildcard takes the bundle ID, an explicit one keeps its own")
-        t.check(InstallAttempt.appID(profile: "T.com.*", team: "T", bundleID: "com.a.b") == "T.com.a.b"
-                && InstallAttempt.appID(profile: "T.com.*", team: "T", bundleID: "app.a.b") == "T.com.app.a.b",
+        t.check(InstallAttempt.wholeAppID(profile: "T.com.*", team: "T", bundleID: "com.a.b") == "T.com.a.b"
+                && InstallAttempt.wholeAppID(profile: "T.com.*", team: "T", bundleID: "app.a.b") == "T.com.app.a.b",
                 "App ID: a wildcard for some IDs is never signed outside")
     }
 

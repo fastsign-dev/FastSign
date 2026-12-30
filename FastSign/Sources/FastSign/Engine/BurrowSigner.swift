@@ -182,7 +182,7 @@ final class BurrowDesk: @unchecked Sendable {
     /// Everything the signed app depends on. Two inputs with equal keys give the same app.
     private struct Key: Equatable {
         var ipa: Stamp, p12: Stamp, profile: Data, options: SignOptions, checkScheme: String?, icon: URL?, tweaks: [TweakPackage.Source]
-        var ledger: AppGroupLedger, selfUpdate: SelfUpdate.Target?, elleKit: URL?
+        var ledger: AppGroupLedger, whole: Set<String>, selfUpdate: SelfUpdate.Target?, elleKit: URL?
 
         init?(_ input: SignPipeline.Input) {
             guard let ipa = Stamp(input.ipa), let p12 = Stamp(input.p12) else { return nil }
@@ -191,7 +191,7 @@ final class BurrowDesk: @unchecked Sendable {
             options = input.options
             options.expectedSHA256 = nil
             checkScheme = input.checkScheme; icon = input.icon; tweaks = input.tweaks
-            ledger = input.groupLedger; selfUpdate = input.selfUpdate
+            ledger = input.groupLedger; whole = input.whole; selfUpdate = input.selfUpdate
             elleKit = input.elleKit
         }
     }

@@ -331,10 +331,16 @@ func runTests(work: URL) throws -> Int32 {
                 "explicit: the widget is signed with the profile's application-identifier, like the app")
         for (pattern, covers) in [("com.*", true), ("app.*", false), ("*", true)] {
             let some = try profile(pattern)
-            let plan = EntitlementPlanner.plan(app: app, profile: some, options: SignOptions())
+            // Other signers use the profile's as it is, and iOS only installs over a copy with exactly the same one.
+            let same = EntitlementPlanner.plan(app: app, profile: some, options: SignOptions(), whole: ["com.other"])
+            t.check(same.bundles.count == 3 && same.bundles.allSatisfy { $0.entitlements["application-identifier"] as? String == some.applicationIdentifier },
+                    "wildcard \(pattern): signed with the profile's App ID, extensions too", "\(same.bundles.map(\.entitlements))")
+            let plan = EntitlementPlanner.plan(app: app, profile: some, options: SignOptions(), whole: ["com.fastsign.syn"])
+            t.check(plan.bundles.map { $0.entitlements["keychain-access-groups"] as? [String] } == same.bundles.map { $0.entitlements["keychain-access-groups"] as? [String] },
+                    "wildcard \(pattern): the keychain groups don't depend on it")
             let ids = plan.bundles.compactMap { $0.entitlements["application-identifier"] as? String }
             t.check(ids.count == plan.bundles.count && ids.allSatisfy { Entitlements.matches(pattern: some.applicationIdentifier, value: $0) },
-                    "wildcard \(pattern): every bundle is signed as an ID the profile covers", "\(ids)")
+                    "wildcard \(pattern): an app that keeps its whole App ID gets one the profile covers, extensions too", "\(ids)")
             t.check((ids.first == "TEAM123456.com.fastsign.syn") == covers && plan.finalBundleID == "com.fastsign.syn",
                     "wildcard \(pattern): the app's own ID when it's covered, and always its own bundle ID", "\(ids)")
         }

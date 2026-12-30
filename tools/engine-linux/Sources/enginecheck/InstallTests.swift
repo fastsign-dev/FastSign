@@ -159,7 +159,7 @@ func runInstallTests(_ t: TestRun, work: URL) throws {
                 "diagnosis: Developer Mode without proof is only in the log")
         f.copyMayBeHidden = true; f.appName = "Earn to Die 2"
         let hidden = InstallDiagnosis.verdict(f)
-        t.check(hidden.cause == .unseenCopy && hidden.action == "If you already have Earn to Die 2, delete it first; that clears its data"
+        t.check(hidden.cause == .unseenCopy && hidden.action == "If you already have Earn to Die 2, use the certificate it was installed with. Deleting it also works, but clears its data"
                 && hidden.others.contains(.developerMode), "diagnosis: refused where iOS hides other apps: an unseen copy", hidden.action)
         f.usesCertificateID = true
         t.check(top(f) == .unexplained, "diagnosis: no unseen copy under the certificate's own ID")

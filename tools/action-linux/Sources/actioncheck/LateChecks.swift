@@ -53,8 +53,8 @@ func appIDChecks() {
         Certificate(id: "aa", name: "n", teamID: team, teamName: "", kind: .adHoc, applicationIdentifier: appID, expires: Date(),
                     deviceCount: 1, includesThisDevice: true, grantedEntitlements: [], appGroups: [])
     }
-    func changes(_ from: String, _ to: Certificate, _ bundle: String = "com.a.b") -> Bool {
-        InstallAttempt.changesAppID(profile: from, team: "TEAM", to: to, bundleID: bundle)
+    func changes(_ from: String, _ to: Certificate, _ bundle: String = "com.a.b", whole: Bool = true) -> Bool {
+        InstallAttempt.changesAppID(profile: from, team: "TEAM", to: to, bundleID: bundle, whole: whole)
     }
     check(!changes("TEAM.*", cert("TEAM.*")), "App ID: wildcard to wildcard stays")
     check(changes("TEAM.*", cert("TEAM.com.car.app")), "App ID: wildcard to an explicit one changes")
@@ -62,4 +62,6 @@ func appIDChecks() {
     check(!changes("TEAM.*", cert("TEAM.com.a.b")), "App ID: an explicit one for this very app is the same")
     check(!changes("TEAM.com.car.app", cert("TEAM.com.car.app")), "App ID: a renewed profile keeps it")
     check(!changes("", cert("TEAM.*")), "App ID: unknown warns of nothing")
+    check(!changes("TEAM.*", cert("TEAM.*"), whole: false), "App ID: the profile's own stays too")
+    check(changes("TEAM.*", cert("TEAM.com.a.b"), whole: false), "App ID: one for this very app isn't the wildcard")
 }

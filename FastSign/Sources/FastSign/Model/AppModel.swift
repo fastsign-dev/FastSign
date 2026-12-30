@@ -121,6 +121,7 @@ final class AppModel {
         UserDefaults.standard.set(prefs.startPage.rawValue, forKey: DiscoverSide.storageKey)
         library = Disk.loadList(InstalledApp.self, "library.json") ?? []
         indexLibrary()
+        InstallLedger.rememberWhole(library: (library + waitingRecords()).map(\.installedBundleID))
         engine.keepImports(keptImportFolders)
         deleteOldTweaks()
         LibrarySpotlight.index(library)

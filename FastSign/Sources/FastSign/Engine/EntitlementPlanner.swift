@@ -74,9 +74,10 @@ enum EntitlementPlanner {
     }
 
     /// `fillMissing`: if an app doesn't say what it needs, give it what the profile has. Not for our own update, that
-    /// keeps exactly what it had. `opensGroup`: what opensGroup(app:mentions:) said.
+    /// keeps exactly what it had. `opensGroup`: what opensGroup(app:mentions:) said. `whole`: the apps that keep their
+    /// whole App ID (InstallLedger.whole).
     static func plan(app: URL, profile: ProvisioningProfile, options: SignOptions, ledger: AppGroupLedger = AppGroupLedger(),
-                     fillMissing: Bool = true, opensGroup: Bool = false) -> SigningPlan {
+                     fillMissing: Bool = true, opensGroup: Bool = false, whole: Set<String> = []) -> SigningPlan {
         let team = profile.teamID
         let bundles = nestedBundles(app: app)
         let mainInfo = bundles.first?.info ?? [:]
@@ -93,6 +94,8 @@ enum EntitlementPlanner {
         } else if !Entitlements.matches(pattern: profile.applicationIdentifier, value: "\(team).\(finalMain)") {
             plan.log.append("The profile covers only some IDs: keeping the bundle ID \(finalMain), signed with an application-identifier it covers.")
         }
+        let whole = whole.contains(finalMain.lowercased())
+        if profile.isWildcard, whole { plan.log.append("Signed with the whole App ID, like the copy that's installed.") }
 
         // What to leave out. Can be a path, a folder's name, the store's name for it or a bundle ID.
         var remove = Set(options.removeExtensions.map { name in
@@ -180,7 +183,7 @@ enum EntitlementPlanner {
             }
             let granted = entitlements(for: final, original: originals[bundle.relativePath] ?? [:], profile: profile,
                                        groupMap: plan.groupMap, log: &plan.log, label: bundle.relativePath,
-                                       notifications: options.notifications, renamed: (originalMain, finalMain))
+                                       notifications: options.notifications, renamed: (originalMain, finalMain), whole: whole)
             plan.bundles.append(.init(relativePath: bundle.relativePath, originalID: original, finalID: final,
                                       entitlements: granted))
         }
@@ -246,12 +249,12 @@ enum EntitlementPlanner {
     /// What one bundle gets: our own keys first, then what the app wants and the profile allows.
     static func entitlements(for bundleID: String, original: [String: Any], profile: ProvisioningProfile,
                              groupMap: [String: String], log: inout [String], label: String,
-                             notifications: Bool = true, renamed: (from: String, to: String) = ("", "")) -> [String: Any] {
+                             notifications: Bool = true, renamed: (from: String, to: String) = ("", ""), whole: Bool = false) -> [String: Any] {
         let team = profile.teamID
         let profileGrants = profile.entitlements
         var result: [String: Any] = [:]
-        let appID = InstallAttempt.appID(profile: profile.applicationIdentifier, team: team, bundleID: bundleID)
-        result["application-identifier"] = appID
+        let ownID = InstallAttempt.wholeAppID(profile: profile.applicationIdentifier, team: team, bundleID: bundleID)
+        result["application-identifier"] = whole ? ownID : profile.applicationIdentifier
         result["com.apple.developer.team-identifier"] = team
         if let getTaskAllow = profileGrants["get-task-allow"] as? Bool { result["get-task-allow"] = getTaskAllow }
 
@@ -272,10 +275,10 @@ enum EntitlementPlanner {
         var keychainAllowed = keychain.filter { group in
             allowedKeychain.contains { Entitlements.matches(pattern: $0, value: group) }
         }
-        // Without TEAM.* in the profile, the app's own group is whatever App ID it's signed with.
+        // Without TEAM.* in the profile, the app's own group is an App ID it covers.
         if keychainAllowed.isEmpty {
-            let mainAppID = InstallAttempt.appID(profile: profile.applicationIdentifier, team: team, bundleID: mainID)
-            keychainAllowed = mainAppID == appID ? [appID] : [mainAppID, appID]
+            let mainOwnID = InstallAttempt.wholeAppID(profile: profile.applicationIdentifier, team: team, bundleID: mainID)
+            keychainAllowed = mainOwnID == ownID ? [ownID] : [mainOwnID, ownID]
         }
         result["keychain-access-groups"] = keychainAllowed
 

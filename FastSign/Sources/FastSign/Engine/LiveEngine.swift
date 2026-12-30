@@ -559,6 +559,7 @@ final class LiveEngine: SigningEngine {
         }
         for attempt in landed.reversed() {
             guard let scheme = attempt.checkScheme, let team = attempt.new.teamID, let appID = attempt.new.appID else { continue }
+            InstallLedger.signed(attempt.bundleID, whole: !appID.hasSuffix("*"))
             InstallLedger.record(bundleID: attempt.bundleID, scheme: scheme, teamID: team, appID: appID,
                                  version: attempt.new.version, build: attempt.new.build,
                                  certificateID: attempt.new.certificateID, profileID: attempt.new.profileID)

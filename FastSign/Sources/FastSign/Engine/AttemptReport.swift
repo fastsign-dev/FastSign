@@ -144,7 +144,7 @@ enum AttemptReport {
 
     private static func copy(_ c: InstallAttempt.Copy, _ scrubber: LogScrubber, _ clock: Clock) -> String {
         func id(_ what: String, _ value: String?) -> String { "\(what) " + (value.map(scrubber.tag) ?? "not recorded") }
-        var parts = [version(c), id("team", c.teamID), id("App ID", c.appID), id("cert", c.certificateID), id("profile", c.profileID)]
+        var parts = [version(c), id("team", c.teamID), id("App ID", c.appID) + (c.appID?.hasSuffix("*") == true ? " (wildcard)" : ""), id("cert", c.certificateID), id("profile", c.profileID)]
         if let kind = c.kind { parts.append(kind) }
         if let expires = c.expires { parts.append("expires \(clock.date(expires))") }
         if let revoked = c.revoked { parts.append(revoked ? "REVOKED" : "not revoked") }
