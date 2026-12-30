@@ -130,6 +130,10 @@ for app in ["com.google.ios.youtube", "com.google.ios.youtubemusic", "com.spotif
 check(!Policy.suggested(app: "other", feedID: "1", flag: nil), "other apps default off")
 check(!Policy.suggested(app: "com.spotify.client", feedID: nil, flag: true), "external source ignored")
 check(Policy.suggested(app: "other", feedID: "1", flag: true), "server can recommend a new app")
+for app in ["com.google.ios.youtube", "com.google.ios.youtubemusic", "com.spotify.client", "com.Spotify.client"] {
+    check(Policy.suggested(app: app, feedID: nil, flag: nil, imported: true), "imported \(app) is offered the certificate ID")
+}
+check(!Policy.suggested(app: "other", feedID: nil, flag: nil, imported: true), "other imported apps aren't")
 for invalid in ["TEAM.*", "TEAM.com.*", "OTHER.com.app", "TEAM.", "TEAM.com..app"] {
     check(Policy.target(invalid, team: "TEAM") == nil, "invalid profile \(invalid)")
 }

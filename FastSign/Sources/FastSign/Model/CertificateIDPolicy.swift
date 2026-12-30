@@ -2,9 +2,12 @@ import Foundation
 
 /// The signing profile, not the certificate fingerprint, supplies the installed identifier.
 enum CertificateIDPolicy {
-    static func suggested(app: String, feedID: String?, flag: Bool?) -> Bool {
-        guard let feedID, !feedID.isEmpty else { return false }
-        return flag ?? ["com.google.ios.youtube", "com.google.ios.youtubemusic", "com.spotify.client"].contains(app.lowercased())
+    /// Our own listings can say for themselves. A file you opened goes by its bundle ID. Not for other people's sources,
+    /// because the ID they list isn't always the app's.
+    static func suggested(app: String, feedID: String?, flag: Bool?, imported: Bool = false) -> Bool {
+        let ours = feedID?.isEmpty == false
+        guard ours || imported else { return false }
+        return (ours ? flag : nil) ?? ["com.google.ios.youtube", "com.google.ios.youtubemusic", "com.spotify.client"].contains(app.lowercased())
     }
 
     static func target(_ identifier: String, team: String) -> String? {

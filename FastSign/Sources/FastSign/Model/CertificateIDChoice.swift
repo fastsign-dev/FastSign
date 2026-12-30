@@ -11,7 +11,8 @@ struct CertificateIDChoice: Equatable {
 extension AppModel {
     /// `options`: the choices being made in Customise, else the remembered ones.
     func certificateChoice(for build: CatalogueBuild, options: SignOptions? = nil) -> CertificateIDChoice? {
-        guard CertificateIDPolicy.suggested(app: build.groupKey, feedID: build.feedID, flag: build.facts?.suggestCertificateID),
+        guard CertificateIDPolicy.suggested(app: build.groupKey, feedID: build.feedID, flag: build.facts?.suggestCertificateID,
+                                            imported: build.downloadURL.isFileURL),
               let cert = certificate(for: options ?? customisation(for: build.bundleID)),
               let id = CertificateIDPolicy.target(cert.applicationIdentifier, team: cert.teamID),
               id.lowercased() != build.bundleID.lowercased() else { return nil }
