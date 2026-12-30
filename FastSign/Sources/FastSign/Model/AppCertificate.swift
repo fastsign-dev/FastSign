@@ -16,9 +16,7 @@ extension AppModel {
 
     /// What was picked for an installed app. If it's under the certificate's own ID, look at the app it really is.
     func choices(for app: InstalledApp) -> SignOptions {
-        var options = customisation(for: app.installedBundleID)
-        if app.options?.certificateApp != nil { options.certificateID = customisation(for: app.originalBundleID).certificateID }
-        return options
+        customisation(for: app.options?.certificateApp != nil ? app.originalBundleID : app.installedBundleID)
     }
 
     /// The type. If you have two that look the same, the profile's name.

@@ -37,11 +37,14 @@ func certificateChecks() {
     model.certificates = [library, other]
     check(model.certificate(for: model.customisation(for: id))?.id == "bbb", "added back, it signs again")
 
-    // Under the certificate's own ID an app has no choices saved: it goes by the app it is.
+    // Under the certificate's own ID an app has no choices saved: it goes by the app it is, name and all.
+    model.saved[id]?.displayName = "My Tool"
     var under = model.library[0]
     under.installedBundleID = "app.example.profile"
     under.options?.certificateApp = id
     check(model.certificate(for: under)?.id == "bbb", "installed under the certificate's ID: the app's own choice")
+    check(model.choices(for: under).displayName == "My Tool", "and its name, for an update from Library")
+    model.saved[id]?.displayName = nil
 
     // The editor carries it like any other setting, for the app and for a duplicate.
     var draft = CustomiseDraft(originalID: id, originalName: "Tool", originalVersion: "1.0", remembered: model.customisation(for: id))

@@ -566,7 +566,10 @@ final class AppModel {
     private func checkCertificateID(_ request: InstallRequest, signer: Certificate?) -> Bool? {
         guard let app = request.options.certificateApp, let cert = signer, let id = request.options.bundleID,
               id == CertificateIDPolicy.target(cert.applicationIdentifier, team: cert.teamID),
-              (catalogue.group(for: request.bundleID)?.id ?? request.bundleID).lowercased() == app.lowercased()
+              // Where it's listed counts too, because a source can have the wrong bundle ID for it.
+              [request.app, request.bundleID].compactMap({ $0 }).contains(where: {
+                  (catalogue.group(for: $0)?.id ?? $0).lowercased() == app.lowercased()
+              })
         else {
             certificateIDError = "The signing profile or app changed. Choose the certificate ID again."
             return nil

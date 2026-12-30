@@ -28,7 +28,7 @@ struct ConfigurePage: View {
                     .scaleEffect(cardAway ? 0.97 : 1, anchor: .top)
                     .blur(radius: cardAway ? 6 : 0)
                     .animation(.smooth(duration: cardAway ? 0.35 : 0.25), value: cardAway)
-                if let suggestion {
+                if let suggestion, suggestion.suggested {
                     CertificateIDCard(choice: suggestion, selection: $selectedCertificateID)
                         .padding(.horizontal, layout.margin + 4)
                         .padding(.top, 18)

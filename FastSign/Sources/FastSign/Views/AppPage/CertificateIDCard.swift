@@ -16,7 +16,7 @@ struct CertificateIDCard: View {
     private static let onTint = Color(red: 40 / 255, green: 167 / 255, blue: 69 / 255)
 }
 
-/// "Use certificate ID", on the app page and in Customise.
+/// "Use certificate ID", in Customise for every app, and on the app page if it's known to help.
 struct CertificateIDToggle: View {
     let choice: CertificateIDChoice
     @Binding var selection: CertificateIDChoice?
@@ -69,9 +69,12 @@ struct CertificateIDToggle: View {
             } else {
                 "Another app used this ID. Only turn this on if you’ve deleted it."
             }
-        case .uncertain: "May help Live Activities and Dynamic Island. iOS can’t confirm it’s free; only one app can use it."
+        case .uncertain: choice.suggested
+            ? "May help Live Activities and Dynamic Island. iOS can’t confirm it’s free; only one app can use it."
+            : "Only one app can use this ID. iOS can’t confirm it’s free."
         case .existing: selection == choice ? "Uses the copy already installed." : "Turn this on to use the copy already installed."
-        case .available: "May help Live Activities and Dynamic Island. Only one app can use this ID."
+        case .available: choice.suggested
+            ? "May help Live Activities and Dynamic Island. Only one app can use this ID." : "Only one app can use this ID."
         case nil: "Checking whether this ID is free…"
         }
     }

@@ -6,18 +6,21 @@ struct CertificateIDChoice: Equatable {
     let profile: String?
     let app: String
     let certificate: String
+    /// It's known to help this app, so its page has the switch as well.
+    let suggested: Bool
 }
 
 extension AppModel {
     /// `options`: the choices being made in Customise, else the remembered ones.
     func certificateChoice(for build: CatalogueBuild, options: SignOptions? = nil) -> CertificateIDChoice? {
-        guard CertificateIDPolicy.suggested(app: build.groupKey, feedID: build.feedID, flag: build.facts?.suggestCertificateID,
-                                            imported: build.downloadURL.isFileURL),
-              let cert = certificate(for: options ?? customisation(for: build.bundleID)),
+        guard let cert = certificate(for: options ?? customisation(for: build.bundleID)),
               let id = CertificateIDPolicy.target(cert.applicationIdentifier, team: cert.teamID),
               id.lowercased() != build.bundleID.lowercased() else { return nil }
         return CertificateIDChoice(id: id, team: cert.teamID, profile: cert.profileUUID,
-                                   app: build.groupKey, certificate: cert.id)
+                                   app: build.groupKey, certificate: cert.id,
+                                   suggested: CertificateIDPolicy.suggested(app: build.groupKey, feedID: build.feedID,
+                                                                            flag: build.facts?.suggestCertificateID,
+                                                                            imported: build.downloadURL.isFileURL))
     }
 
     /// The certificate's ID, if that's the only copy you have. Then the button is about that copy, and you don't
@@ -25,7 +28,9 @@ extension AppModel {
     func installedChoice(for build: CatalogueBuild, options: SignOptions? = nil) -> CertificateIDChoice? {
         guard let choice = certificateChoice(for: build, options: options), let copy = certificateRecord(choice.id),
               isInstalled(record: copy), recordMatchesApp(copy, app: choice.app),
-              copy.teamID == nil || copy.teamID == choice.team else { return nil }
+              copy.teamID == nil || copy.teamID == choice.team,
+              // Someone who typed the ID in made a copy, with its own name and tweaks. Leave that one to Library.
+              choice.suggested || copy.options?.certificateApp != nil else { return nil }
         if let own = record(for: build), own.installedBundleID != copy.installedBundleID, isInstalled(record: own) { return nil }
         return choice
     }

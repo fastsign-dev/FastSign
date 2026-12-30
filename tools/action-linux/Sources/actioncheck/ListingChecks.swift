@@ -203,7 +203,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     model = AppModel([ytkace, ytmace])
     model.activeCertificate = cert
     let offered = model.certificateChoice(for: imported)
-    check(offered?.id == certID && offered?.app == youtube, "an imported YouTube is offered the certificate's ID")
+    check(offered?.id == certID && offered?.app == youtube && offered?.suggested == true, "an imported YouTube is offered the certificate's ID")
     check(model.installedChoice(for: imported) == nil, "and the switch starts off")
     model.get(imported, using: offered)
     check(model.session?.request.options.bundleID == certID, "it installs under the certificate's ID")
@@ -211,5 +211,32 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     check(model.pageAction(for: imported, choice: offered) == .reinstall, "and is Reinstall after: \(model.pageAction(for: imported, choice: offered))")
     var elsewhere = imported
     elsewhere.downloadURL = URL(string: "https://repo.example/YouTube.ipa")!
-    check(model.certificateChoice(for: elsewhere) == nil, "not for the same app from someone else's source")
+    check(model.certificateChoice(for: elsewhere)?.suggested == false, "from someone else's source it's only in Customise")
+
+    // Any other app has it in Customise.
+    let toolID = "com.example.tool"
+    var tool = elsewhere
+    tool.listedBundleID = nil; tool.canonicalAppID = nil; tool.bundleID = toolID; tool.rawName = "Tool"
+    model = AppModel([ytkace, tool])
+    check(model.certificateChoice(for: tool) == nil, "no certificate, no switch")
+    var wildcard = cert
+    wildcard.applicationIdentifier = "\(team).*"
+    model.activeCertificate = wildcard
+    check(model.certificateChoice(for: tool) == nil, "a wildcard certificate has no ID of its own")
+    model.activeCertificate = cert
+    let custom = model.certificateChoice(for: tool)
+    check(custom?.id == certID && custom?.app == toolID && custom?.suggested == false, "another app has the switch, only in Customise")
+    check(model.installedChoice(for: tool) == nil, "and it starts off")
+    model.get(tool, using: custom)
+    check(model.session?.request.options.bundleID == certID, "on, it installs under the certificate's ID")
+    model.land(ipaID: toolID)
+    model.library[0].teamID = team
+    check(model.installedChoice(for: tool) == custom, "after that it starts on")
+    check(model.pageAction(for: tool, choice: custom) == .reinstall, "and the button is about that copy")
+    check(status(youtube) == .occupied, "YouTube can't have the ID as well")
+
+    // Typed in before there was a switch: that made a copy with its own settings, so the page leaves it alone.
+    model.library[0].options?.certificateApp = nil
+    check(model.installedChoice(for: tool) == nil, "a copy with the ID typed in stays a copy")
+    check(status(toolID) == .existing, "but the switch can still take it over")
 }

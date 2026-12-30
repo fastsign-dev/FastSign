@@ -2,8 +2,9 @@ import Foundation
 
 /// The signing profile, not the certificate fingerprint, supplies the installed identifier.
 enum CertificateIDPolicy {
-    /// Our own listings can say for themselves. A file you opened goes by its bundle ID. Not for other people's sources,
-    /// because the ID they list isn't always the app's.
+    /// Whether the app's page has the switch too. Customise has it for every app. Our own listings can say for
+    /// themselves. A file you opened goes by its bundle ID. Not for other people's sources, because the ID they list
+    /// isn't always the app's.
     static func suggested(app: String, feedID: String?, flag: Bool?, imported: Bool = false) -> Bool {
         let ours = feedID?.isEmpty == false
         guard ours || imported else { return false }

@@ -57,7 +57,8 @@ enum Workspace {
         return Installed(
             version: value(appProxy, "bundleVersion") as? String,
             shortVersion: value(appProxy, "shortVersionString") as? String,
-            teamID: value(appProxy, "teamID") as? String,
+            // Can be "None", and then every app looks like someone else's.
+            teamID: (value(appProxy, "teamID") as? String).flatMap { $0.utf8.count == 10 ? $0 : nil },
             isPlaceholder: (value(appProxy, "isPlaceholder") as? Bool) ?? false
         )
     }
