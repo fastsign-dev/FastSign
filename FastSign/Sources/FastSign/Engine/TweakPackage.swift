@@ -43,7 +43,9 @@ enum TweakPackage {
             .appendingPathComponent("FastSign/Tweaks", isDirectory: true)
     }
 
-    static func folder(_ id: String) -> URL { root.appendingPathComponent(id, isDirectory: true) }
+    static func folder(_ id: String) -> URL {
+        ReadyTweak.isReady(id) ? ReadyTweak.folder(id) : root.appendingPathComponent(id, isDirectory: true)
+    }
 
     static func info(_ folder: URL) -> Info? {
         (try? Data(contentsOf: folder.appendingPathComponent(infoFile))).flatMap { try? JSONDecoder().decode(Info.self, from: $0) }

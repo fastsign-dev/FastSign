@@ -25,6 +25,7 @@
 | `FastSign/Sources/Burrow/` | Burrow, a submodule of [its own repo](https://github.com/fastsign-dev/Burrow). Changes to it go there |
 | `FastSign/Sources/ZSign/` | zsign with a C API. `PATCHES.md` lists what we changed |
 | `FastSign/Vendor/openssl/` | OpenSSL's libcrypto for iOS, made by `scripts/build-openssl.sh` |
+| `FastSign/Vendor/FilePickerFixer/` | A tweak that comes with FastSign, made by `scripts/build-tweaks.sh`. Its source is [over there](https://github.com/VoidyWay/FilePickerFixer) |
 | `server/manifest/` | The manifest Worker |
 | `tools/` | The tests |
 | `docs/` | What isn't obvious from the code |

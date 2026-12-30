@@ -25,6 +25,7 @@ check)
   sum "$LICENSE_SHA256" "$elle/LICENSE"
   same "$repo/FastSign/Sources/ZSign/upstream/LICENSE" "$notices/zsign.txt"
   same "$repo/FastSign/Vendor/openssl/LICENSE.txt" "$notices/OpenSSL.txt"
+  same "$repo/FastSign/Vendor/FilePickerFixer/LICENSE" "$notices/FilePickerFixer.txt"
   burrow=$repo/FastSign/Sources/Burrow
   { cat "$burrow/NOTICE"; printf '\n----\n\n'; cat "$burrow/LICENSE"; } | cmp -s - "$notices/Burrow.txt" ||
     { echo "third-party: $notices/Burrow.txt differs from Burrow's NOTICE and LICENSE (copy them again)" >&2; exit 1; }

@@ -63,7 +63,9 @@ struct CustomiseEditor: View {
                     duplicate
                         .padding(.top, 16)
                 case .tweaks:
-                    CustomiseTweaks(draft: $draft, inside: inside, insideFiles: insideFiles, tint: tint)
+                    CustomiseTweaks(draft: $draft, inside: inside, insideFiles: insideFiles, tint: tint,
+                                    certificate: model.certificate(for: draft.options),
+                                    bundleID: certificateID?.id ?? (draft.isCopy ? draft.bundleID.trimmed : draft.originalID))
                 case .settings:
                     settings
                     extensionsSection

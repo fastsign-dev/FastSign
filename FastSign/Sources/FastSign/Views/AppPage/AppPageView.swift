@@ -197,7 +197,7 @@ struct AppPageView: View {
         let files = build.facts?.injected ?? []
         return CustomiseEditor(draft: binding, build: build, iconURL: group.iconURL ?? build.iconURL, iconData: iconPNG,
                                extensions: (imported?.inspection ?? build.inspection)?.extensions ?? [],
-                               inside: imported == nil ? BuildTweaks(build) : BuildTweaks(tweaks: files.filter { $0.hasSuffix(".dylib") }, injected: files), insideFiles: files,
+                               inside: BuildTweaks(build), insideFiles: files,
                                tint: Self.tint(palette), suggestion: suggestion(build),
                                selectedCertificateID: $selectedCertificateID,
                                attention: editorAttention(current, build: build), get: { editorGet(build: build) })

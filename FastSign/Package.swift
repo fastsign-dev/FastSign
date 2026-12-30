@@ -31,8 +31,9 @@ let package = Package(
         .target(
             name: "FastSign",
             dependencies: ["Burrow", "ZSign"],
-            // ElleKit/CydiaSubstrate (pinned by scripts/third-party.sh) and the licence texts keep their folders.
-            resources: [.process("Assets"), .copy("ElleKit"), .copy("Notices")],
+            // ElleKit/CydiaSubstrate (pinned by scripts/third-party.sh), the tweaks that come with FastSign
+            // (scripts/build-tweaks.sh) and the licence texts keep their folders.
+            resources: [.process("Assets"), .copy("ElleKit"), .copy("ReadyTweaks"), .copy("Notices")],
             swiftSettings: isOfficial ? [.define("OFFICIAL_BUILD")] : []
         ),
         // Signs an IPA without unpacking it. It has its own repository: https://github.com/fastsign-dev/Burrow

@@ -197,6 +197,33 @@ func runTweakTests(_ t: TestRun, work: URL) throws {
     t.check(refusal { _ = try TweakPackage.add([.init(name: "MyTweak", folder: plain)], to: full) }?.reason.contains("no room") == true, "tweak: says so if the app has no room")
     t.check(refusal { _ = try TweakPackage.add([.init(name: "Gone", folder: root.appendingPathComponent("nowhere"))], to: a) }?.reason == "Gone is missing. Add it again in Customise.", "tweak: a deleted one is named")
 
+    // The ones that come with FastSign.
+    for ready in ReadyTweak.allCases {
+        let folder = TweakPackage.folder(ready.id), app = try app("ready", ["Syn": synthMachO(loads: [system])])
+        let own = TweakPackage.info(folder), file = MachOEdit.read(folder.appendingPathComponent(own?.load.first ?? ""))
+        t.check(own?.name == ready.rawValue && file?.primary?.isForPhones == true && file?.primary?.isArm64 == true && own?.needs == [], "ready tweak: \(ready.rawValue) is here and needs nothing", folder.path)
+        let copied = root.appendingPathComponent("ready-again")
+        t.check((try? TweakPackage.save(folder.appendingPathComponent(own?.load.first ?? ""), to: copied)) == own, "ready tweak: its notes are what we'd find in it")
+        let added = try TweakPackage.add([.init(name: ready.rawValue, folder: folder)], to: app)
+        _ = try TweakFixer.run(app: app, remove: [], elleKit: elle, yours: added.files)
+        t.check(loads(app, "Syn").last == "@executable_path/Frameworks/\(ready.rawValue).dylib weak"
+                && !fm.fileExists(atPath: app.appendingPathComponent(TweakFixer.elleKitBinary).path), "ready tweak: loaded, without ElleKit", "\(loads(app, "Syn"))")
+    }
+    func picker(_ certificate: String?) -> Bool { ReadyTweak.needsFilePicker(bundleID: "com.a.b", applicationIdentifier: certificate, team: "TEAM123456") }
+    t.check(picker("TEAM123456.com.other") && picker(nil) && picker("TEAM123456.com.a.B"), "file picker: needed when the certificate is for another ID")
+    t.check(!picker("TEAM123456.com.a.b") && !picker("TEAM123456.*") && !picker("TEAM123456.com.a.*"), "file picker: not for its own ID or a wildcard")
+
+    // What Clear app files counts and deletes.
+    let kept = root.appendingPathComponent("storage")
+    for (path, bytes) in [("a/one.ipa", 3000), ("b/c/two.ipa", 500)] {
+        let file = kept.appendingPathComponent(path)
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: bytes).write(to: file)
+    }
+    t.check(LibraryStorage.size(of: [kept, root.appendingPathComponent("nothing-here")]) == 3500, "storage: every file, however deep")
+    LibraryStorage.pruneImports(kept)
+    t.check(LibraryStorage.size(of: [kept]) == 0 && fm.fileExists(atPath: kept.path), "storage: all of it goes")
+
     // Saved with the app, and older saves still open.
     var options = SignOptions()
     options.tweaks = [AddedTweak(id: "1", name: "A", file: "A.dylib", on: false)]

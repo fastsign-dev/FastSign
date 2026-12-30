@@ -76,7 +76,7 @@ extension AppModel {
     }
 
     private func deleteTweakIfUnused(_ id: String) {
-        guard !usedTweaks.contains(id) else { return }
+        guard !ReadyTweak.isReady(id), !usedTweaks.contains(id) else { return }
         #if DEBUG
         if lensFixture { return }
         #endif

@@ -1,13 +1,16 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The Tweaks tab: your own on top, then the ones the app came with.
+/// The Tweaks tab: the ones FastSign has, your own, then the ones the app came with.
 struct CustomiseTweaks: View {
     @Binding var draft: CustomiseDraft
     let inside: BuildTweaks
     /// Every library the app came with. One of yours may need one of them.
     let insideFiles: [String]
     let tint: Color
+    /// What it's signed with, and as.
+    let certificate: Certificate?
+    let bundleID: String
 
     @ViewState private var showFiles = false
     @ViewState private var reading = false
@@ -19,8 +22,11 @@ struct CustomiseTweaks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
-            section("Your tweaks", footer: draft.options.tweaks.isEmpty ? nil : "Some apps close when a tweak is added. If that happens, turn it off and install the app again.") {
-                ForEach(draft.options.tweaks) { tweak in
+            if showsFilePicker {
+                section("From FastSign", footer: nil) { filePickerRow }
+            }
+            section("Your tweaks", footer: yours.isEmpty ? nil : "Some apps close when a tweak is added. If that happens, turn it off and install the app again.") {
+                ForEach(yours) { tweak in
                     row(tweak)
                     RowSeparator(leadingInset: inset)
                 }
@@ -64,7 +70,37 @@ struct CustomiseTweaks: View {
         }
     }
 
+    // MARK: FastSign's
+
+    /// Only if this certificate breaks the file picker, or it's on already.
+    private var showsFilePicker: Bool {
+        isOn(.filePicker) || ReadyTweak.needsFilePicker(bundleID: bundleID, applicationIdentifier: certificate?.applicationIdentifier,
+                                                        team: certificate?.teamID ?? "")
+    }
+
+    private func isOn(_ tweak: ReadyTweak) -> Bool { draft.options.tweaks.contains { $0.id == tweak.id && $0.on } }
+
+    private var filePickerRow: some View {
+        Toggle(isOn: Binding(get: { isOn(.filePicker) }, set: { on in
+            withAnimation(Theme.smooth) {
+                draft.options.tweaks.removeAll { $0.id == ReadyTweak.filePicker.id }
+                if on { draft.options.tweaks.append(ReadyTweak.filePicker.added) }
+            }
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fix importing files").font(.body)
+                Text("For when picking a file in the app does nothing, or there's nothing to pick.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .modifier(SwitchRow())
+    }
+
     // MARK: Yours
+
+    private var yours: [AddedTweak] { draft.options.tweaks.filter { !ReadyTweak.isReady($0.id) } }
 
     private func row(_ tweak: AddedTweak) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -124,7 +160,7 @@ struct CustomiseTweaks: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Add from Files").font(.body).foregroundStyle(Color.primary)
-                    if draft.options.tweaks.isEmpty {
+                    if yours.isEmpty {
                         Text("A .dylib or a .deb.").font(.footnote).foregroundStyle(.secondary)
                     }
                 }

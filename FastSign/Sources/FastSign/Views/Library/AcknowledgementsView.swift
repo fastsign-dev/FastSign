@@ -19,6 +19,8 @@ struct AcknowledgementsView: View {
         Notice(name: "Burrow", use: "Signs apps with Burrow by selnea", licence: "AGPL 3.0", resource: ("Burrow", "txt", "Notices")),
         Notice(name: "ElleKit", use: "Added to tweaked apps that need Cydia Substrate", licence: "BSD 3-Clause",
                resource: ("LICENSE", nil, "ElleKit")),
+        Notice(name: "FilePickerFixer", use: "Fixes importing files in apps, by VoidyWay", licence: "AGPL 3.0",
+               resource: ("FilePickerFixer", "txt", "Notices")),
         Notice(name: "zsign", use: "Signs apps on this \(Device.name)", licence: "MIT", resource: ("zsign", "txt", "Notices")),
         Notice(name: "OpenSSL", use: "Certificate and signing cryptography", licence: "Apache 2.0", resource: ("OpenSSL", "txt", "Notices")),
         Notice(name: "FastSign Mono", use: "Based on IBM Plex Mono", licence: "SIL Open Font License 1.1",
