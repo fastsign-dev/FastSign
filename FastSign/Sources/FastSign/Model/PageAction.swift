@@ -26,14 +26,16 @@ enum PageAction: Equatable, Sendable {
     /// Works out what the button says.
     ///
     /// `versionOrder` is positive if this build is newer. `needsReapply`: you've changed something since.
-    /// `isSomethingElse`: it's not a version of what you have.
+    /// `isSomethingElse`: it's not a version of what you have. `isFile`: you opened it from a file, so you want to
+    /// install it. That one never says Open.
     ///
     /// Something else is always Get. Newer is Update, older is Open. The same version is Reinstall, but only if we're
     /// sure it's another build. If we're not sure, it's Open.
     static func resolve(versionOrder: Int, selected: PageBuildIdentity, installed: PageBuildIdentity,
-                        needsReapply: Bool, isSomethingElse: Bool = false) -> PageAction {
+                        needsReapply: Bool, isSomethingElse: Bool = false, isFile: Bool = false) -> PageAction {
         if isSomethingElse { return .get }
         if versionOrder > 0 { return .update }
+        if isFile { return .reinstall }
         if versionOrder == 0, PageBuildIdentity.match(selected, installed) == .different { return .reinstall }
         return needsReapply ? .reinstall : .open
     }

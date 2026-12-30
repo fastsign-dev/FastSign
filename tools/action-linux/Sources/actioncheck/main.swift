@@ -46,6 +46,8 @@ check(action(0, plainA, plainA) != .get, "installed app never shows Get")
 check(action(1, plainA, plainA) != .get, "update never shows Get")
 
 for order in [-1, 0, 1] {
+    check(PageAction.resolve(versionOrder: order, selected: id(nil, "file:///new.ipa"), installed: id(nil, known: false), needsReapply: false, isFile: true)
+          == (order > 0 ? .update : .reinstall), "a file you opened never says Open (version \(order))")
     check(PageAction.resolve(versionOrder: order, selected: tweakB, installed: tweakA, needsReapply: true, isSomethingElse: true) == .get,
           "something else is Get, whichever version is higher")
 }

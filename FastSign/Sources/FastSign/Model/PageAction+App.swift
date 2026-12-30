@@ -25,7 +25,8 @@ extension AppModel {
         return PageAction.resolve(versionOrder: VersionOrder.compare(build.version, app.version),
                                   selected: selected, installed: installed,
                                   needsReapply: reapply,
-                                  isSomethingElse: group?.isSomethingElse(build, than: app.version, variant: app.variant, tweak: app.tweak) == true)
+                                  isSomethingElse: group?.isSomethingElse(build, than: app.version, variant: app.variant, tweak: app.tweak) == true,
+                                  isFile: build.downloadURL.isFileURL)
     }
 
     /// The Library record for what this build installs. If the ID could be another app's, the record has to be for the

@@ -200,7 +200,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     model = AppModel([ytkace, ytmace])
     model.start(InstallRequest(bundleID: youtube, options: SignOptions(), app: nil, build: imported))
     model.land(ipaID: youtube)
-    check(model.pageAction(for: imported) == .open, "an imported app is Open: \(model.pageAction(for: imported))")
+    check(model.pageAction(for: imported) == .reinstall, "a file is never Open: \(model.pageAction(for: imported))")
     check(model.pageAction(for: ytmace) == .get, "an imported YouTube isn't YouTube Music")
 
     // And its page offers the certificate's ID like the feed's own page does.
@@ -212,7 +212,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     model.get(imported, using: offered)
     check(model.session?.request.options.bundleID == certID, "it installs under the certificate's ID")
     model.land(ipaID: youtube)
-    check(model.pageAction(for: imported, choice: offered) == .open, "and is Open after: \(model.pageAction(for: imported, choice: offered))")
+    check(model.pageAction(for: imported, choice: offered) == .reinstall, "and is Reinstall after: \(model.pageAction(for: imported, choice: offered))")
     var elsewhere = imported
     elsewhere.downloadURL = URL(string: "https://repo.example/YouTube.ipa")!
     check(model.certificateChoice(for: elsewhere) == nil, "not for the same app from someone else's source")
