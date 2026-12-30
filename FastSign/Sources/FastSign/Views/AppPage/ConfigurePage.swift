@@ -495,12 +495,14 @@ struct ConfigureGetButton: View {
 
     var body: some View {
         let action = model.pageAction(for: build, choice: choice)
-        let failed = model.session(for: build.bundleID)?.failure != nil && !model.showInstallSheet
+        // Ended while its screen was hidden, so this says how it went, and a tap brings the screen back.
+        let ended = model.showInstallSheet ? nil : model.session(for: build.bundleID).flatMap { $0.isRunning ? nil : $0 }
         ZStack {
             switch action {
-            case _ where failed:
-                // It failed while its screen was hidden: this is the way to the reason and Try Again.
+            case _ where ended?.failure != nil:
                 face("Didn't install. See why", symbol: "exclamationmark.circle", enabled: true) { model.showInstallSheet = true }
+            case _ where ended?.isDone == true:
+                face("Installed", symbol: "checkmark", enabled: true) { model.showInstallSheet = true }
             case .progress:
                 Group {
                     if let session = model.session(for: build.bundleID) {
@@ -513,11 +515,6 @@ struct ConfigureGetButton: View {
                 .transition(.opacity.combined(with: .scale(scale: 0.98)))
             case .reinstall:
                 face("Reinstall", symbol: "arrow.clockwise", enabled: !blocked) { model.get(build, using: choice) }
-            case .open:
-                face("Open", symbol: nil, enabled: true) {
-                    if let choice, let app = model.certificateRecord(choice.id) { model.open(app) }
-                    else { model.open(build.bundleID) }
-                }
             case .update:
                 face("Update", symbol: "arrow.clockwise", enabled: !blocked) { model.get(build, using: choice) }
             case .get:

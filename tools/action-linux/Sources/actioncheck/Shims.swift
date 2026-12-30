@@ -58,7 +58,6 @@ final class AppModel {
     var session: InstallSession?
     var showInstallSheet = false
     var certificateIDError: String?
-    var opened: String?
 
     init(_ builds: [CatalogueBuild]) { catalogue = CatalogueStore(builds) }
 
@@ -70,10 +69,6 @@ final class AppModel {
     func record(for bundleID: String) -> InstalledApp? { InstalledApp.index(library)[bundleID.lowercased()] }
     func signer(for app: InstalledApp) -> AppSigner { AppSigner(key: app.certificateID ?? "unknown") }
     func isInstalled(_ id: String) -> Bool { record(for: id).map(isInstalled(record:)) ?? false }
-    func needsReapply(_ id: String) -> Bool {
-        guard let app = record(for: id) else { return false }
-        return differs(customisation(for: id), from: app.options ?? SignOptions(), on: app)
-    }
     func isInstalled(record app: InstalledApp) -> Bool { installedBundles.contains(app.installedBundleID) }
     func customisation(for id: String) -> SignOptions { saved[id.lowercased()] ?? SignOptions() }
     func request(for build: CatalogueBuild, options: SignOptions? = nil) -> InstallRequest {
@@ -81,8 +76,6 @@ final class AppModel {
     }
     func get(_ build: CatalogueBuild) { start(request(for: build)) }
     func start(_ request: InstallRequest) { session = InstallSession(request: request) }
-    func open(_ app: InstalledApp) { opened = app.installedBundleID }
-    func open(_ bundleID: String) { opened = record(for: bundleID)?.installedBundleID ?? bundleID }
 
     /// What iOS ends up with: the ID in the IPA, or the one we signed it with.
     func land(ipaID: String) {

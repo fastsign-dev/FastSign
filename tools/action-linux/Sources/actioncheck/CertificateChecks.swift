@@ -19,22 +19,14 @@ func certificateChecks() {
 
     model.start(model.request(for: tool))
     model.land(ipaID: id)
-    check(model.library.first?.certificateID == "aaa" && model.pageAction(for: tool) == .open, "signed by Library's, and Open")
-    model.activeCertificate = other
-    check(model.pageAction(for: tool) == .open, "Library moved on: an app that follows it still says Open")
+    check(model.library.first?.certificateID == "aaa", "signed by Library's")
 
     model.saved[id] = { var options = SignOptions(); options.certificateID = "bbb"; return options }()
-    model.activeCertificate = library
     check(model.certificate(for: model.customisation(for: id))?.id == "bbb", "the picked one signs, whatever Library uses")
     check(model.customisation(for: id).isCustomised, "picking one counts as customising, so Reset to Original clears it")
-    check(model.pageAction(for: tool) == .reinstall, "picked another than it was signed with: sign it again")
     model.start(model.request(for: tool))
     model.land(ipaID: id)
-    check(model.library.first?.certificateID == "bbb" && model.pageAction(for: tool) == .open, "signed by the picked one, and Open")
-
-    model.saved[id]?.certificateID = nil
-    check(model.pageAction(for: tool) == .open, "back to Library's: nothing needs signing again")
-    model.saved[id]?.certificateID = "bbb"
+    check(model.library.first?.certificateID == "bbb", "signed by the picked one")
 
     model.certificates = [library, cert("bbb", "BBBB", revoked: true)]
     check(model.certificate(for: model.customisation(for: id))?.id == "aaa", "a revoked one can't sign: Library's does")
@@ -42,7 +34,6 @@ func certificateChecks() {
     check(model.certificate(for: model.customisation(for: id))?.id == "aaa", "nor can one that has ended")
     model.certificates = [library]
     check(model.certificate(for: model.customisation(for: id))?.id == "aaa", "nor one that was deleted")
-    check(model.pageAction(for: tool) == .open, "and the app isn't told to sign again for it")
     model.certificates = [library, other]
     check(model.certificate(for: model.customisation(for: id))?.id == "bbb", "added back, it signs again")
 

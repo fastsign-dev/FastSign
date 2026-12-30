@@ -21,19 +21,6 @@ extension AppModel {
         return options
     }
 
-    /// Whether you've picked something else since it was signed. The certificate only counts if you picked one for this
-    /// app. Changing Library's doesn't mean everything has to be signed again.
-    func differs(_ remembered: SignOptions, from signed: SignOptions, on app: InstalledApp) -> Bool {
-        if let picked = pickedCertificate(remembered), picked.id != signer(for: app).key { return true }
-        var remembered = remembered, signed = signed
-        remembered.certificateID = nil
-        signed.certificateID = nil
-        // One that's off isn't in the app either way.
-        remembered.tweaks.removeAll { !$0.on }
-        signed.tweaks.removeAll { !$0.on }
-        return remembered != signed
-    }
-
     /// The type. If you have two that look the same, the profile's name.
     func certificateLabel(_ c: Certificate) -> String {
         let twins = certificates.filter { $0.id != c.id && Pass.holder($0) == Pass.holder(c) && $0.kind == c.kind }

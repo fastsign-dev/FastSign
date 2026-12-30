@@ -46,7 +46,7 @@ struct LiveRing: View {
     }
 }
 
-/// The row action: 30pt neutral capsule (Get / Update / Open), or a ring while installing.
+/// The row action: 30pt neutral capsule (Get / Update / Reinstall), or a ring while installing.
 struct RowGetButton: View {
     @Environment(AppModel.self) private var model
     let build: CatalogueBuild

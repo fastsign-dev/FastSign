@@ -46,14 +46,14 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
         let page = model.catalogue.group(for: music)!
         check(page.rowBuild.id == music1.id, "\(how): YouTube Music's page opens on YTMACE: \(page.rowBuild.id)")
         install(ytkace, as: youtube, in: model)
-        check(model.pageAction(for: ytkace) == .open, "\(how): YouTube installed is Open")
-        check(model.pageAction(for: ytkaceOld) == .open, "\(how): an older YouTube build stays Open")
+        check(model.pageAction(for: ytkace) == .reinstall, "\(how): YouTube installed is Reinstall")
+        check(model.pageAction(for: ytkaceOld) == .reinstall, "\(how): an older YouTube build is too")
         check(model.pageAction(for: music1) == .get, "\(how): YouTube installed, YouTube Music is Get: \(model.pageAction(for: music1))")
         check(model.pageAction(for: ytmaceOld) == .get, "\(how): YouTube Music under its own ID is Get")
 
         install(music1, as: music, in: model)
-        check(model.pageAction(for: ytmaceOld) == .open, "\(how): YouTube Music installed is Open: \(model.pageAction(for: ytmaceOld))")
-        check(model.pageAction(for: ytkace) == .open, "\(how): YouTube is still Open")
+        check(model.pageAction(for: ytmaceOld) == .reinstall, "\(how): YouTube Music installed is Reinstall: \(model.pageAction(for: ytmaceOld))")
+        check(model.pageAction(for: ytkace) == .reinstall, "\(how): YouTube still is")
         let record = model.library.first { $0.installedBundleID == music }
         check(record?.secondCopy == false, "\(how): YouTube Music isn't a copy of YouTube")
         check(record.map { model.update(for: $0) == nil } ?? false, "\(how): YouTube is no update for YouTube Music")
@@ -65,10 +65,8 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     check(model.pageAction(for: ytmace) == .progress, "YouTube Music installing shows progress")
     check(model.pageAction(for: ytkace) == .blocked, "YouTube doesn't show YouTube Music's progress: \(model.pageAction(for: ytkace))")
     model.land(ipaID: music)
-    check(model.pageAction(for: ytmace) == .open, "the YTMACE just installed is Open: \(model.pageAction(for: ytmace))")
+    check(model.pageAction(for: ytmace) == .reinstall, "the YTMACE just installed is Reinstall: \(model.pageAction(for: ytmace))")
     check(model.pageAction(for: ytkace) == .get, "YouTube Music installed, YouTube is Get: \(model.pageAction(for: ytkace))")
-    model.perform(.open, build: ytmace)
-    check(model.opened == music, "Open launches YouTube Music: \(model.opened ?? "nothing")")
 
     // YouTube's customisation is YouTube's.
     model = AppModel([ytkace, ytmace, ytmaceOld])
@@ -80,7 +78,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     install(captionsApp, as: captions, in: model)
     check(model.pageAction(for: widgyApp) == .get, "Captions installed, Widgy is Get: \(model.pageAction(for: widgyApp))")
     install(widgyApp, as: widgy, in: model)
-    check(model.pageAction(for: widgyApp) == .open, "Widgy installed is Open: \(model.pageAction(for: widgyApp))")
+    check(model.pageAction(for: widgyApp) == .reinstall, "Widgy installed is Reinstall: \(model.pageAction(for: widgyApp))")
     check(model.library.first.map { model.update(for: $0) == nil } ?? false, "Captions is no update for Widgy")
 
     // Saved before we knew that. YouTube Music is in here as a copy of YouTube.
@@ -97,7 +95,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     // A fork under an ID of its own stays findable and updatable, beside the real app or not.
     model = AppModel([spotify, fork])
     install(fork, as: forkID, in: model)
-    check(model.pageAction(for: fork) == .open, "an installed fork is Open")
+    check(model.pageAction(for: fork) == .reinstall, "an installed fork is Reinstall")
     check(model.pageAction(for: spotify) == .get, "the app itself is Get beside its fork")
     check(model.catalogue.group(for: forkID)?.id == "com.spotify.client", "the fork's listed ID still finds its app")
     let newer = row("sp3", "EeveeSpotify", "Spotify", listed: forkID, app: "com.spotify.client", version: "9.2.0", file: "eevee2")
@@ -146,8 +144,8 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
         check(choice?.id == certID, "\(first.rawName): certificate ID offered")
         model.get(first, using: choice)
         model.land(ipaID: ipaID)
-        check(model.pageAction(for: first, choice: choice) == .open,
-              "\(first.rawName) under the certificate's ID is Open: \(model.pageAction(for: first, choice: choice))")
+        check(model.pageAction(for: first, choice: choice) == .reinstall,
+              "\(first.rawName) under the certificate's ID is Reinstall: \(model.pageAction(for: first, choice: choice))")
         let action = model.pageAction(for: other, choice: model.certificateChoice(for: other))
         check(action == .get, "\(other.rawName) isn't what the certificate's ID holds: \(action)")
         check(model.pageAction(for: other) == .get, "\(other.rawName) under its own ID is Get")
@@ -162,8 +160,8 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
                                   installedAt: Date(), options: forced)]
     model.installedBundles = [certID]
     check(model.pageAction(for: ytkace, choice: model.certificateChoice(for: ytkace)) == .get,
-          "YouTube Music under the certificate's ID doesn't make YouTube Open")
-    check(model.pageAction(for: ytmace, choice: model.certificateChoice(for: ytmace)) == .open, "and YouTube Music is Open")
+          "YouTube Music under the certificate's ID doesn't make YouTube installed")
+    check(model.pageAction(for: ytmace, choice: model.certificateChoice(for: ytmace)) == .reinstall, "and YouTube Music is Reinstall")
 
     // If your only copy of the app is on the certificate's ID, the switch starts on.
     model = AppModel([ytkace, ytmace, ytmaceOld])
@@ -178,9 +176,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     let held = model.installedChoice(for: ytkace)
     check(held?.id == certID, "installed under the certificate's ID: the switch starts on")
     check(model.installedChoice(for: ytmace) == nil, "but not on another app's page")
-    check(model.pageAction(for: ytkace, choice: held) == .open, "its row says Open")
-    model.perform(.open, build: ytkace, choice: held)
-    check(model.opened == certID, "and opens that copy: \(model.opened ?? "nothing")")
+    check(model.pageAction(for: ytkace, choice: held) == .reinstall, "its row says Reinstall")
     model.perform(.update, build: ytkace, choice: held)
     check(model.session?.request.options.bundleID == certID, "an update goes over that copy")
     model.session = nil
@@ -200,7 +196,7 @@ private let fork = row("sp2", "EeveeSpotify", "Spotify", listed: forkID, app: "c
     model = AppModel([ytkace, ytmace])
     model.start(InstallRequest(bundleID: youtube, options: SignOptions(), app: nil, build: imported))
     model.land(ipaID: youtube)
-    check(model.pageAction(for: imported) == .reinstall, "a file is never Open: \(model.pageAction(for: imported))")
+    check(model.pageAction(for: imported) == .reinstall, "an imported app is Reinstall: \(model.pageAction(for: imported))")
     check(model.pageAction(for: ytmace) == .get, "an imported YouTube isn't YouTube Music")
 
     // And its page offers the certificate's ID like the feed's own page does.

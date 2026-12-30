@@ -83,7 +83,7 @@ struct AppPageView: View {
         }
         .onAppear { model.openAppPages.insert(pageID) }
         .onDisappear {
-            // Its button already said Open: no bar afterwards to say it again.
+            // Its button already said Installed: no bar afterwards to say it again.
             if let build, model.session(for: build.bundleID)?.isDone == true, !model.showInstallSheet { model.endedSessionClosed() }
             model.openAppPages.remove(pageID)
         }
@@ -131,14 +131,17 @@ struct AppPageView: View {
     // MARK: More menu and Customise
 
     private func moreMenu(group: AppGroup, build: CatalogueBuild) -> some View {
-        Menu {
+        let installed = (selectedCertificateID.map { model.certificateRecord($0.id) } ?? model.record(for: build))
+            .flatMap { model.isInstalled(record: $0) ? $0 : nil }
+        return Menu {
+            if let installed {
+                Button("Open", systemImage: "arrow.up.forward.app") { model.open(installed) }
+            }
             Button("Install a Copy", systemImage: "plus.square.on.square") { startEditing(group: group, build: build, copy: true) }
             if let url = build.appURL {
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
             }
-            if let app = model.record(for: build), model.isInstalled(record: app) {
-                HideUpdatesButton(app: app)
-            }
+            if let installed { HideUpdatesButton(app: installed) }
             if model.isCustomised(build.bundleID) {
                 Divider()
                 Button("Reset to Original", systemImage: "arrow.uturn.backward") {

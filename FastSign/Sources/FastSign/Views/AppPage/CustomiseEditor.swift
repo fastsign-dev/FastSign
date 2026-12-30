@@ -602,8 +602,7 @@ struct CustomiseEditor: View {
             ConfigureGetFace(title: "Another install is running", symbol: nil, enabled: false) {}
         } else {
             let action = model.pageAction(for: build, choice: certificateID)
-            // An installed app has nothing to open from here: Get signs it again with these choices.
-            let shown: PageAction = draft.isCopy ? .get : action == .open ? .reinstall : action
+            let shown: PageAction = draft.isCopy ? .get : action
             ConfigureGetFace(title: draft.isCopy ? "Get a Copy" : shown.title ?? "Get", symbol: shown.symbol,
                              enabled: model.isValid(draft) && attention.worst != .blocker, action: get)
         }

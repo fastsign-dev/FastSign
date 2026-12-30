@@ -20,7 +20,7 @@ extension AppModel {
                                    app: build.groupKey, certificate: cert.id)
     }
 
-    /// The certificate's ID, if that's the only copy you have. Then Get and Open are about that copy, and you don't
+    /// The certificate's ID, if that's the only copy you have. Then the button is about that copy, and you don't
     /// have to turn the switch on every time.
     func installedChoice(for build: CatalogueBuild, options: SignOptions? = nil) -> CertificateIDChoice? {
         guard let choice = certificateChoice(for: build, options: options), let copy = certificateRecord(choice.id),

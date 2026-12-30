@@ -172,14 +172,6 @@ extension AppModel {
         start(request(for: build, options: commit(draft)))
     }
 
-    /// You've changed something since it was signed, so Get signs it again.
-    func needsReapply(_ originalID: String) -> Bool {
-        guard let app = record(for: originalID) else { return false }
-        var signed = app.options ?? SignOptions()
-        signed.expectedSHA256 = nil
-        return differs(customisation(for: originalID), from: signed, on: app)   // remembered options never carry a hash
-    }
-
     /// A 180 px preview of a saved icon, for the editor, the page and Library.
     static func iconPreview(_ id: String?) -> Data? {
         guard let id else { return nil }
